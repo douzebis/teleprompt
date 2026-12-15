@@ -1,0 +1,18 @@
+version = 1
+SPDX-PackageName = "teleprompt"
+SPDX-PackageSupplier = "Frederic Ruget <fred@atlant.is>"
+SPDX-PackageDownloadLocation = "https://github.com/douzebis/teleprompt"
+
+[[annotations]]
+path = ["Cargo.lock", ".gitignore", "LICENSE"]
+precedence = "aggregate"
+SPDX-FileCopyrightText = "Frederic Ruget <fred@atlant.is> (GitHub: @douzebis)"
+SPDX-License-Identifier = "MIT"
+
+# The staged nixpkgs recipe: copied into nixpkgs verbatim, so it carries no
+# header (nixpkgs/README.md).
+[[annotations]]
+path = "nixpkgs/pkgs/**"
+precedence = "aggregate"
+SPDX-FileCopyrightText = "Frederic Ruget <fred@atlant.is> (GitHub: @douzebis)"
+SPDX-License-Identifier = "MIT"

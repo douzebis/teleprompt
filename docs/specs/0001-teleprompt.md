@@ -1,0 +1,682 @@
+<!--
+SPDX-FileCopyrightText: 2026 Frederic Ruget <fred@atlant.is> (GitHub: @douzebis)
+
+SPDX-License-Identifier: MIT
+-->
+
+# 0001 — teleprompt: a scripted demo shell
+
+Status: draft
+App: teleprompt
+Refs: the prototype, a Bash script of about 1,000 lines with a Python
+        readline coprocess, read-only at
+        `../oss-prototools/bin/teleprompt`, and its specs in
+        `../oss-prototools/docs/specs/`: 0344 (the built-in header), 0345
+        (suspend and resume), 0395 (the deck reads more easily), 0399 (exit
+        hooks; the tap stops when teleprompt quits). Decks that use it:
+        `../oss-prototools/grehack2026/grehack2026.sh` (with its `.init`
+        and `.splash`) and `../oss-prototools/grpconf2026/`.
+
+## Background
+
+A live terminal demo goes wrong in familiar ways: a typo in front of an
+audience, a forgotten step, a command too long to type, a speaker who
+looks at the keyboard instead of the room. Recorded demos avoid that and
+lose what makes a demo convincing: the commands really run.
+
+teleprompt is a third way. The presenter writes the demo as a script of
+shell commands. teleprompt shows them one at a time at a real prompt,
+already typed: Enter runs the command for real, in a persistent Bash
+session (so `cd`, variables and functions carry over), then the next one
+appears. The presenter can step back and forth, edit a command on the
+fly (a question from the audience), duplicate or delete one, and save
+the edited script.
+
+The prototype was written for prototools' talks, where it got more
+questions than the tools it demonstrated: people want it. It is a Bash
+script that borrows line editing from a Python coprocess loading
+libreadline through ctypes, and it carries the talks' own helpers
+(SVG banners through chafa, Neovim viewers). This spec makes it a
+standalone program: generic, in Rust, published on crates.io and in
+nixpkgs, with a README and a demo that make it easy to adopt.
+
+## Goals
+
+- **G1.** A single Rust binary, `teleprompt`, with the prototype's
+  behavior and keys, its script format extended (S2): a deck written for
+  the prototype runs unchanged, but for the talks' own helpers (N1).
+- **G2.** Commands run in one persistent Bash session, in a terminal of
+  their own relayed faithfully to the real one: full-screen programs (an
+  editor, `less`, `htop`), job control, Ctrl-C, Ctrl-Z, colors, terminal
+  graphics all work as in a normal shell.
+- **G3.** Any Bash command can be a step, here-documents and multi-line
+  constructs included, in a script that stays a valid Bash file.
+- **G4.** **Safe on stage:** no single key slip ends the demo or loses
+  an edit; an interrupted session leaves its edits recoverable.
+- **G5.** **Robust by construction:** no behavior depends on timing,
+  guessing or heuristics that work "almost always". Where a terminal or
+  a platform can't provide something reliably, teleprompt does without
+  it and says so (S9), rather than guessing.
+- **G6.** A generic splash: text, ANSI art, an image, or a command (S8).
+- **G7.** Best with capable terminals (kitty first), and correct on every
+  other: plain xterm, the Linux console, tmux, a recording, `TERM=dumb`,
+  `NO_COLOR`; without a terminal, a clear message (S9).
+- **G8.** A deck can be checked and rehearsed unattended (S10), so that a
+  talk is known to work before the presenter is on stage.
+- **G9.** Published: crates.io, nixpkgs, a GitHub repository with CI on
+  Linux (x86-64, arm64) and macOS.
+- **G10.** Adoption material: a README that sells it in one screen, an
+  animated demo, a sample deck to copy (S13).
+
+## Non-goals
+
+- **N1. The talks' helpers.** `header` (an SVG banner through chafa, with
+  a font-width table), `picture`, `view`, `view_textproto`, `view_proto`,
+  `blue`, `red`: they belong in a deck's `.init`. The README shows how
+  a deck defines such helpers; `demo/` may carry a few as examples.
+- **N2. Shells other than Bash.** zsh and fish would need their own
+  meaning of an init file and of running a command in the session.
+  Later, behind an option, if asked.
+- **N3. Windows.** Bash and a Unix terminal are assumed (Linux, macOS,
+  WSL).
+- **N4. Slides, timers, speaker notes, recording.** teleprompt runs
+  commands; tools such as presenterm show slides, asciinema records.
+  It works well beside them (a recording of a teleprompt session looks
+  right).
+- **N5. Typing animation** (commands appearing character by character,
+  as some demo tools fake). Possible later; not the point.
+- **N6. Guessing where a multi-line command ends** by parsing Bash
+  (open quotes, here-documents, `if … fi`). Only Bash parses Bash
+  exactly; a parser of our own would be right almost always, which G5
+  rules out. Multi-line commands are marked explicitly (S2).
+- **N7. Completion beyond file names** (command names, Bash's
+  programmable completion). Later, if asked.
+- **N8. Expected failures in a rehearsal** (marking a step that is meant
+  to fail, so that `--rehearse` doesn't count it). Later, if asked; the
+  rehearsal's report lists failures by number, for the presenter to
+  read.
+
+## Specification
+
+### S1. The command line
+
+    teleprompt [OPTIONS] SCRIPT
+    teleprompt --check SCRIPT
+    teleprompt --rehearse [--timeout SECS] SCRIPT
+    teleprompt --doctor
+
+- `--init FILE` / `--no-init`: a Bash file sourced into the session
+  before the first command; default, the sibling `STEM.init` (S2).
+- `--strict-init`: the init file failing is fatal (S11).
+- `--splash FILE` / `--splash-cmd COMMAND` / `--no-splash`: S8; default,
+  the sibling `STEM.splash*`.
+- `--start N`: start at command N (1-based), without running the
+  commands before it (S3).
+- `--prompt TEMPLATE`: the prompt (S6).
+- `--graphics kitty|iterm|sixel|blocks|none`: overrides the terminal
+  probe (S9); also `TELEPROMPT_GRAPHICS`.
+- `--check`, `--rehearse`, `--timeout`: S10. `--doctor`: S9.
+- `--help`, `--version`; completions and a man page generated from the
+  parser (clap, clap_complete, clap_mangen), printed or written when
+  `TELEPROMPT_COMPLETE=bash|zsh|fish` or `TELEPROMPT_GEN_MAN=DIR` is set,
+  as the staged nixpkgs recipe calls them.
+- `TELEPROMPT_BASH`: the Bash to run, else `bash` on `PATH` (S4).
+- **Exit codes:** 0 when the presenter quits, or `--check` and
+  `--rehearse` find nothing wrong; 1 when teleprompt can't start (S11),
+  or `--check` or `--rehearse` find a problem; 2 for a usage error.
+
+### S2. The script
+
+**A deck is a valid Bash file:** an editor highlights it, `bash -n`
+checks it, and `source talk.init; source talk.sh` runs it straight
+through. teleprompt splits it into commands (its steps) as follows.
+
+- **One command per line.**
+- **A line ending in `\`** (spaces after it allowed) continues on the
+  next, as in Bash: the command spans those lines.
+- **A block:** the lines between a line `#{` and a line `#}` (each alone
+  on its line, spaces around allowed) are one command, whatever they
+  hold: here-documents, functions, loops, `if`, quoted strings over
+  several lines. Both markers are Bash comments, so the file stays valid
+  Bash.
+
+      #{
+      cat > config.yaml <<'EOF'
+      name: demo
+      # a comment inside the document, not a step
+      EOF
+      #}
+
+- **Fences can be lengthened**, as in Markdown: a block opened by `#`
+  and n braces (`#{{`) closes only on `#` and n closing braces (`#}}`).
+  A block whose content holds a line `#}` uses a longer fence; teleprompt
+  chooses the shortest safe fence when it saves (below).
+- **Blank lines and comment-only lines are commands:** shown, and Enter
+  moves past them without sending anything to Bash (so `$?` is kept). A
+  `# --- Part 2 ---` line is a way to pause and talk.
+- **A first line starting with `#!`** is not a command; it is kept when
+  saving.
+- **What runs is the command's text, exactly:** continuation lines and
+  blocks are sent to Bash as written (Bash joins `\` and newline itself),
+  never rewritten.
+- **Errors, with the line number, and teleprompt doesn't start (exit
+  1):** a block not closed, a closing fence with no block open, a file
+  not in UTF-8, Windows line endings (CRLF; the message names
+  `dos2unix`). A file that is a valid Bash script but trips one of these
+  is never half-loaded.
+- **Siblings,** by the script's stem (`talk.sh` → `talk`): `talk.init`
+  (sourced, S1), `talk.splash` or `talk.splash.EXT` (S8). Explicit
+  options override; `--no-*` disables.
+- **The comment part of a command is shown in another color.** The
+  coloring comes from a lexer that knows quotes, escapes, `$'…'` and
+  here-document bodies; it is display only: a wrong color never changes
+  what runs.
+- **Saving** (S7) writes the commands back: a one-line command as a
+  line; a command whose lines all end in `\` but its last, as those
+  lines; any other multi-line command as a block with the shortest safe
+  fence. Loading what was saved gives back the same commands (a
+  property tested on generated scripts, S12).
+
+### S3. The keys
+
+At the prompt, the current command is in the line editor, cursor at its
+end. The function keys have Ctrl-X chord equivalents, because laptops
+often need Fn for them and some terminals and tmux send them oddly; Alt
+is not used, because macOS terminals don't send it by default.
+
+| key | action |
+|---|---|
+| Enter | run the command as edited |
+| Up, Down | in a multi-line command, move between its lines; from its first (last) line, the previous (next) command |
+| Ctrl-P, Ctrl-N | the previous, next command, always |
+| PgUp, PgDn | 10 commands back, forward |
+| Ctrl-R | search the script's commands; Enter goes to the match |
+| Ctrl-X g | go to command N (asks for N) |
+| F1, Ctrl-X h | the keys, printed above the prompt |
+| F2, Ctrl-X d | duplicate the current command, move to the copy |
+| F3, Ctrl-X k | delete the current command |
+| Ctrl-X u | undo the last delete or duplicate |
+| Ctrl-X Enter | insert a line break (the command becomes multi-line) |
+| Ctrl-C | restore the current command to its saved text; if unchanged, a reminder of how to quit |
+| Ctrl-D | at the end of the line, or on an empty one: quit (S7); elsewhere, delete the character under the cursor |
+| Ctrl-S | save the script (S7) |
+| Ctrl-X r | reload the script from disk (asks first if there are unsaved changes) |
+| Tab | file name completion |
+| Ctrl-Z | suspend teleprompt; `fg` resumes at the same command (S7) |
+
+- Every other key edits the line as readline would (Emacs bindings:
+  Ctrl-A, Ctrl-E, Ctrl-W, Ctrl-K, Ctrl-U, Ctrl-Y, Ctrl-_ to undo, ...).
+- **Edits are kept** when moving between commands, until saved or
+  restored (Ctrl-C).
+- **After the last command runs, teleprompt stays:** an empty prompt
+  marked `(end)` takes any command typed (run, not added to the script);
+  Ctrl-P goes back into the script; Ctrl-D quits. Quitting is always the
+  presenter's decision, never a side effect.
+- `--start N` shows command N first; the commands before it don't run
+  (their `cd`, variables are not there); the init file runs as usual.
+
+### S4. The session
+
+- **One Bash session for the whole demo:** state carries over (`cd`,
+  variables, functions, aliases, `set -e` if the deck wants it, the init
+  file's definitions). Bash 5.1 or later, checked at start (S11); the
+  version is reported by the session itself, not guessed from a path.
+- **Bash runs in a pseudo-terminal** that teleprompt creates, as the
+  leader of its own session, with job control on; its standard input,
+  output and error are the pseudo-terminal.
+- **The session contract.** Each command, as the presenter sees it run,
+  behaves as if typed at an interactive Bash prompt:
+  1. it runs at the top level (not inside a function): `declare`,
+     `local`, `return`, `break` behave or fail as typed at a prompt, and
+     the session survives them;
+  2. its standard input is the terminal, never a channel of teleprompt's;
+  3. it sees `$?` and `$_` of the previous command;
+  4. aliases defined by one command work in the next;
+  5. history expansion is off (`!` is literal: `echo Hello!` works);
+  6. a command that is incomplete Bash (`for i in 1 2; do`) is a syntax
+     error, reported; never a wait for more input;
+  7. Ctrl-C interrupts it, whether an external program or a loop running
+     in Bash itself, and the session survives; Ctrl-Z stops it as a job
+     (S5);
+  8. `exit` and `exec` end the session as in a shell (S7).
+- **The channel:** commands go to the session, and its reports come back
+  (status, `$PWD`, job changes), on a private pipe pair, framed by NUL
+  bytes, which no Bash string can contain: no escaping, no length
+  guessing. The pipe file descriptors are numbered high, out of the way
+  of a deck's `exec 3>…`.
+- **How Bash is driven** (the code embedded in teleprompt that reads the
+  channel and runs each command) is chosen by an early test against the
+  session contract, items 1–8, each case automated (S12). Known
+  candidates and their known gaps: a non-interactive Bash looping on
+  `read` and `eval` (Bash won't interrupt a loop of its own on Ctrl-C);
+  an interactive Bash whose prompt hook runs each command (Bash's own
+  Ctrl-C handling, but the hook must survive `break` and keep the
+  terminal as standard input). The one that passes every case is
+  recorded here; if none does, the gap goes to the maintainer before
+  anything is built on it.
+- **Liveness:** the session is known to have ended when `waitpid`
+  reports Bash's exit, never by an end of file on a pipe (a background
+  job may hold the pipe open).
+- **The environment of the session:** `TELEPROMPT=1`,
+  `TELEPROMPT_SCRIPT` (the script's absolute path), and before each
+  command `TELEPROMPT_INDEX` and `TELEPROMPT_COUNT`, so that an init file
+  can adapt.
+- **Exit hooks:** the session offers `teleprompt_at_exit COMMAND`. The
+  string is sent to teleprompt when registered (so write
+  `teleprompt_at_exit "kill $pid"`: expanded then, self-contained).
+  When teleprompt quits, the hooks run in order in the session, each
+  with its failure ignored; if the session has already ended, they run
+  in a new `bash --noprofile --norc` in the last working directory. A
+  deck uses them to stop what it started (a server, a capture).
+
+### S5. Running a command
+
+- Before it runs, the command is **redrawn as run**: the prompt, the
+  command in bold white, its comment part (S2) in bold blue, all its
+  lines, so that a recording shows exactly what ran.
+- **While it runs, teleprompt relays** between the real terminal and the
+  pseudo-terminal, byte for byte, both ways. It never interprets the
+  output (it is not a terminal emulator), so escape sequences, the
+  alternate screen, mouse, graphics protocols and terminal queries (and
+  their answers) pass through, and a recording sees exactly what the
+  command wrote. The real terminal is in raw mode; the pseudo-terminal's
+  own line discipline handles input, as a real terminal's would.
+- **Signals are the kernel's:** Ctrl-C and Ctrl-Z are bytes, relayed;
+  the pseudo-terminal turns them into SIGINT and SIGTSTP for its
+  foreground job. teleprompt itself never receives them while a command
+  runs.
+- **The terminal mirrored:** at start, the pseudo-terminal gets the real
+  terminal's settings and size, in cells and in pixels; the size again
+  on every SIGWINCH, at the prompt as during a command.
+- **The handover:** keys read before the session reports the command's
+  end belong to the command; keys read after belong to the line editor.
+  The report is the only switch, so keys typed ahead are neither lost
+  nor sent to the wrong side.
+- **After it:**
+  - **the partial line:** teleprompt writes as many spaces as the
+    terminal is wide, then a carriage return and an erase to the end of
+    the line (zsh's method, without its mark): output ending at column 1
+    leaves the cursor there, on the same line; output ending mid-line
+    gets a fresh line. Deterministic, no query, on any terminal that
+    wraps lines; with `TERM=dumb`, a newline if the last byte relayed
+    wasn't one;
+  - **modes left behind:** teleprompt shows the cursor, resets the text
+    attributes, and turns off mouse tracking, application keypad mode,
+    bracketed paste and the kitty keyboard protocol, so that a command
+    that crashed (or forgot) doesn't break the prompt;
+  - `[exit N]` in red if it failed; `[stopped]` if it was stopped
+    (Ctrl-Z), the job left in the session for a later `fg`;
+  - then the next command.
+- **Output between commands:** what the session writes while the prompt
+  is up (a background job) is printed above the prompt through the line
+  editor (D2), never over it.
+
+### S6. The prompt and the display
+
+- **Default prompt:** `[demo:~/dir (3/42)]$ ` in gray: the working
+  directory as Bash has it (`~` for the home), the command's number and
+  the count; `(end)` after the last (S3).
+- `--prompt TEMPLATE`, with `{cwd}`, `{index}`, `{count}`, `{status}`
+  (the last command's) and the colors `{gray}`, `{reset}`, ...: for
+  decks that want `$ ` alone, or their own label.
+- **Messages** (saved, a warning, the F1 help) are printed above the
+  prompt, dimmed, never over it.
+- **Display correctness:** a command longer than the terminal, or on
+  several lines, is drawn and erased exactly: moving between commands
+  leaves no residue, whatever the width and the number of lines.
+  Resizing at the prompt redraws at the new width. Wide characters (CJK,
+  emoji) count as two columns. Tabs (a `<<-` here-document) are shown as
+  spaces to the next multiple of 8 and kept as tabs. A command taller
+  than the terminal is drawn without corruption; `--check` warns about
+  commands over 20 lines.
+
+### S7. Saving, quitting, suspending, signals
+
+- **Unsaved changes** means: the commands differ from the file as last
+  loaded or saved (compared by content, so an edit undone by hand isn't
+  a change).
+- **Ctrl-S saves:** written to a temporary file in the same directory,
+  flushed to disk, then renamed over the script; the file's permissions
+  kept; a symbolic link is followed (the target is replaced, the link
+  kept). If the file changed on disk since it was loaded or saved,
+  teleprompt asks: overwrite, write a copy (`talk.edited.sh`), or
+  cancel. A failure is shown, the session goes on.
+- **Quitting** (Ctrl-D, S3): with unsaved changes, "Save changes to
+  talk.sh? (y)es, (n)o, (c)ancel"; without, "Quit? (y/N)". Esc or Ctrl-C
+  cancels. A save that fails cancels the quit.
+- **On quit:** the exit hooks run (S4), Bash is asked to end, the
+  pseudo-terminal is closed (which hangs up what the session still
+  runs, stopped jobs included), the terminal is restored as found. If
+  Bash hasn't ended 3 seconds after the hang-up, SIGTERM, then SIGKILL
+  after 2 more.
+- **A closed terminal (SIGHUP) or a kill (SIGTERM):** the same, without
+  asking and without writing to the terminal; unsaved changes are
+  written to `talk.sh.unsaved` beside the script.
+- **At start,** if `talk.sh.unsaved` exists, a message says so (with its
+  date), and that it can be compared and deleted; it is never loaded or
+  merged silently.
+- **The session ended by a command** (`exit`, `exec`, a crash of Bash):
+  the exit hooks run (S4), then teleprompt says so and asks: restart
+  the session (a new Bash, the init file again) at the next command, or
+  quit (with the unsaved-changes question).
+- **Ctrl-Z at the prompt** suspends teleprompt alone: Bash, in its own
+  session, is untouched. After `fg`, the prompt is redrawn on a fresh
+  line at the same command (prototype spec 0345).
+- **Ctrl-Z while a command runs** stops that command (S5); `fg`, run
+  later as a command, resumes it.
+- **A panic** restores the terminal, writes unsaved changes to
+  `talk.sh.unsaved`, closes the pseudo-terminal (the exit hooks don't
+  run, and the message says so), then prints the message.
+
+### S8. The splash
+
+Shown once, after the screen is cleared and before the first prompt; then
+a one-line reminder of F1 (dimmed, suppressed with `--no-splash`).
+
+- **The source:** `--splash FILE` or `--splash-cmd COMMAND`, else the
+  first sibling found among `STEM.splash`, `STEM.splash.txt`,
+  `STEM.splash.ans`, `STEM.splash.png`, `STEM.splash.jpg`,
+  `STEM.splash.gif`, `STEM.splash.svg`; else none.
+- **By kind:**
+  - **text** (`.splash`, `.txt`): printed as is;
+  - **ANSI art** (`.ans`): printed as is, its escapes kept; stripped of
+    them when colors are off (S9);
+  - **an image** (PNG, JPEG, GIF, its first frame; SVG, rasterized when
+    the `svg` feature is built, D3): shown at the terminal's width, at
+    most half its height, centered, with the best protocol available
+    (S9).
+- **A command, for anything else** (`--splash-cmd 'figlet -c "My talk"'`):
+  run in the session after the init file, before the first prompt, so
+  that a deck can make its title with any tool, its own functions
+  included. This is what makes the splash generic: teleprompt draws
+  files; a command draws anything.
+- The splash never stops the demo: a file that can't be read or shown
+  is a one-line warning, and the demo starts.
+
+### S9. Terminals: the best, then less
+
+teleprompt asks the terminal what it can do, once, at start. Every
+question is followed by a request for the device attributes (DA1),
+which every terminal since the VT100 answers: an answer to the question
+that arrives before the DA1 answer means yes; the DA1 answer alone means
+no. Nothing is decided by a short timeout.
+
+| capability | how it is detected | what uses it |
+|---|---|---|
+| a terminal at all | stdin and stdout are TTYs | everything; without one, exit 1 with a message (but `--check`, `--rehearse`, `--doctor`, `--help`) |
+| colors | not `NO_COLOR`, not `TERM=dumb` | the prompt, the redraw, `[exit N]`, `.ans` |
+| truecolor | `COLORTERM=truecolor` or `24bit` | the prompt's colors, else the 16-color palette |
+| kitty graphics | the protocol's query answered before DA1 | images, sharpest |
+| iTerm2 images | `TERM_PROGRAM` is iTerm.app or WezTerm | images |
+| sixel | DA1's answer lists sixel (4) | images |
+| cell size in pixels | `CSI 16 t` answered before DA1, else `TIOCGWINSZ`'s pixels | sixel and half-block sizing (kitty and iTerm2 images are placed in cells) |
+| none of these | | images as Unicode half-blocks, in colors |
+| no colors | | images skipped, with their file name in brackets |
+
+- **No probe at all** with `TERM=dumb`, or `--graphics`, or
+  `TELEPROMPT_GRAPHICS`.
+- **A terminal that answers nothing,** not even DA1: after 1 second,
+  teleprompt goes on with no graphics and says so in one line (`--doctor`
+  and `--graphics` are named). Bytes read during the probe that are not
+  an answer are kept as typed keys.
+- **tmux and screen** (`TMUX`, `TERM`): half-blocks, because images
+  passed through tmux are not managed by it (they survive a scroll or a
+  window switch wrongly); `--graphics` overrides, at the presenter's
+  risk.
+- `teleprompt --doctor` prints what was detected and why, shows a test
+  image and the colors, for a presenter checking the venue's machine.
+
+### S10. Checking and rehearsing a deck
+
+- **`teleprompt --check SCRIPT`:** loads the script (S2's errors), then
+  asks Bash itself (`bash -n`, `LC_ALL=C`) about each command: syntax
+  errors, here-documents ended by the end of the command (a forgotten
+  block, S2). Also: siblings found, the init file's syntax, commands
+  over 20 lines, a `talk.sh.unsaved` lying around. Each finding with its
+  command number and line. Exit 0 if none, 1 otherwise. No terminal
+  needed.
+- **At normal start,** the same check runs; if it finds anything, one
+  dimmed line under the splash says how many and names `--check`. Never
+  blocking: a deck may show a syntax error on purpose.
+- **`teleprompt --rehearse SCRIPT`:** runs every command in order, in a
+  session as S4 (the init file, the exit hooks), with no pauses and no
+  keys: each command shown as run, its output relayed to standard
+  output. A command still running after `--timeout` seconds (default 60)
+  is sent Ctrl-C through the pseudo-terminal, as a presenter would,
+  then the session is restarted if it doesn't come back. At the end, a
+  summary: the commands that failed or timed out, by number. Exit 0 if
+  none did, 1 otherwise. No terminal needed: usable in CI, to keep a
+  talk working as the tools it shows evolve.
+
+### S11. Errors and edge cases
+
+- The script empty (no command): a message, exit 0.
+- `--start` past the end: a usage error.
+- Bash not found, or older than 5.1: exit 1, saying which Bash was found
+  and that `TELEPROMPT_BASH` names another.
+- The init file failing: its error shown, the demo starts; with
+  `--strict-init`, exit 1.
+- The script not writable: shown at start as a dimmed warning; Ctrl-S
+  then offers the copy (S7).
+
+### S12. The repository and its releases
+
+- **License and headers:** MIT, `Copyright (c) 2026 Frederic Ruget`;
+  every file has its SPDX header or `.license` sidecar, written with
+  `reuse annotate` (`instructions.md`); `reuse lint` in CI.
+- **No code or text from the prototype is copied:** it is read to learn
+  the behavior, and the program is written anew.
+- **Rust:** the declared `rust-version` is raised as the dependencies
+  need (D2, D3); CI checks it with plain cargo.
+- **CI** (`.github/workflows/nix.yaml`): `nix-build -A ci` (rustfmt,
+  clippy with warnings denied, tests, REUSE, nixfmt, the package) on
+  Linux x86-64, Linux arm64 and macOS.
+- **Tests:**
+  - **unit:** the script parser (continuations, blocks, fences, the
+    errors of S2, siblings); save then load gives back the same
+    commands, on generated scripts (property test); the comment lexer;
+    the prompt template; the capability decisions from given answers;
+    the image encoders, by the escape sequences they write;
+  - **the session contract** (S4, items 1–8), each case, against the
+    Bash found and against the oldest supported (5.1);
+  - **end-to-end, through a pseudo-terminal** (`expectrl` or
+    `portable-pty`): a script run step by step; a `cd` that carries
+    over; a block with a here-document; Up and Down inside a multi-line
+    command and across commands; edits kept; Ctrl-R; F2, F3, Ctrl-X u;
+    Ctrl-S's file, and a file changed on disk meanwhile; Ctrl-C
+    restoring; Ctrl-D's questions, each answer; `(end)` and a command
+    typed there; a full-screen command; Ctrl-C to an external command
+    and to a loop in Bash, the session alive after both; Ctrl-Z to a
+    command, then `fg`; Ctrl-Z at the prompt, then `fg`; keys typed
+    ahead while a command ends; a background job writing while the
+    prompt is up; a command that leaves mouse tracking on; a terminal
+    query answered through the relay; output without a final newline;
+    `exit` in a deck, then restart; SIGHUP with unsaved changes (the
+    `.unsaved` file); the exit hooks, the session alive and ended;
+    `TERM=dumb`; a resize; a terminal that answers nothing;
+  - **`--check` and `--rehearse`** on sample decks, good and broken;
+  - a test that no file in the repository mentions the prototype's
+    other copyright holders.
+- **crates.io:** the name is reserved at `0.0.0` (D4). Releases are
+  published by `.github/workflows/publish.yaml` on a `v*` tag, through
+  trusted publishing, after the maintainer's approval in the `crates-io`
+  environment.
+- **nixpkgs:** `nixpkgs/pkgs/by-name/te/teleprompt/package.nix` is staged
+  in this repository, on the template of the prototools packages already
+  in nixpkgs and their reviewers' conventions (`nixpkgs/README.md`):
+  `rustPlatform.buildRustPackage (finalAttrs: …)`, `src` from the GitHub
+  tag, `meta.changelog` through `src.rev`, completions and man page from
+  the binary, `versionCheckHook`, `nix-update-script`. CI checks it with
+  nixfmt; a `nixpkgs-staging` build from the local tree is added with the
+  first release. It is submitted after the first release. Its tests that
+  need a pseudo-terminal run in the build where the sandbox allows it,
+  or are skipped there with a reason.
+- **Versions:** `0.1.0` the first release; a CHANGELOG kept from the
+  start.
+
+### S13. The README and the demo
+
+The README decides whether people try it. In this order:
+
+1. **The name and one sentence:** "A teleprompter for live terminal
+   demos: your commands, typed in advance, run for real."
+2. **An animated GIF**, the first thing below the title: a short session
+   (about 20 seconds) showing a command appearing, Enter running it, a
+   `cd` carrying over, Up and an edit on the fly, a full-screen command,
+   the splash. Made reproducibly from `demo/readme.tape` with VHS
+   (charmbracelet/vhs, in nixpkgs), so that it is regenerated when the
+   program changes, not hand-recorded: by `nix-build -A readme-gif` if
+   VHS's headless browser runs in the Nix sandbox (tried first), else
+   by `demo/make-gif` in the development shell, the GIF committed. VHS's
+   terminal is xterm.js: no kitty graphics, so the GIF shows the
+   half-block splash; a still screenshot from kitty shows the sharp one.
+3. **Install,** in three lines: `cargo install teleprompt`, `nix-shell -p
+   teleprompt` (once in nixpkgs), a release binary later if asked. Bash
+   5.1 or later (on macOS, from Homebrew or Nix).
+4. **Your first deck in 30 seconds:** a five-line script, its `.init`,
+   the command that runs it.
+5. **The keys** (S3), as a table.
+6. **Why not a recording, or a typing simulator** (asciinema, doitlive,
+   demo-magic): the commands really run, in a real shell, and you can
+   change them live.
+7. **Decks:** the format (lines, `\`, blocks), the siblings, the splash,
+   the exit hooks, helpers in the `.init` (an example: a section banner
+   with `figlet`, an image with the splash), `--check` and `--rehearse`
+   (in CI), terminals (S9), `--doctor`. For an SVG splash with text:
+   convert the text to paths, or use a PNG (D3).
+8. **License, contributing.**
+
+`demo/` holds the README's deck (`readme.sh`, `readme.init`,
+`readme.splash.png`), usable as a template, and the VHS tape.
+
+## Decisions
+
+- **D1. Bash in a pseudo-terminal, behind a transparent relay** (S4,
+  S5). Approved by the maintainer 2026-12-15. Rather than:
+  - **Bash as a child on the real terminal, fed through a pipe:** no
+    relay, but teleprompt and Bash share one terminal, so teleprompt
+    must hand it back and forth (process groups, terminal modes) and
+    handle Ctrl-C and Ctrl-Z by hand, which took the prototype a whole
+    spec (0345); and teleprompt can't keep a background job's output
+    off the prompt;
+  - **a terminal emulator** (as tmux is): it parses and redraws
+    everything a command prints; much more code, many more ways to be
+    wrong. The relay never interprets output, which keeps it small and
+    faithful;
+  - **an interactive Bash whose own readline shows the commands**
+    (`read -e -i`, `bind -x`): no control over the display, the
+    prototype's main source of bugs;
+  - **a new Bash per command:** no state carried over, which is the
+    point.
+
+  Why the relay: it is faithful (bytes pass through unchanged, terminal
+  queries are answered by the real terminal, a recording sees what the
+  command wrote); signals and job control are the kernel's and Bash's,
+  in a terminal of their own; teleprompt and the session can't disturb
+  each other's terminal modes; teleprompt controls what reaches the
+  screen between commands. Its costs, all requirements of S5: mirroring
+  the terminal's settings and size, the handover of keys typed ahead,
+  the partial line, modes a command leaves behind, one extra copy of
+  every byte (negligible).
+- **D2. `rustyline` as the line editor,** rather than libreadline through
+  FFI (a C dependency and a coprocess) or `reedline`. Approved by the
+  maintainer 2026-12-15.
+  - **Why:** it covers S3's needs as it comes: a pre-filled buffer
+    (`readline_with_initial`), file name completion
+    (`FilenameCompleter`), Ctrl-Z on Unix, an external printer (S5's
+    output between commands). It is lighter and its API stable. Keys
+    that end the read with an action are a handler that records the
+    action and returns `AcceptLine` or `Interrupt`; the action is read
+    after the read ends.
+  - **`reedline`** (Nushell's editor) is stronger on multi-line editing,
+    but needs a pre-filled buffer by hand and file name completion
+    written from scratch, and its API follows Nushell's needs.
+  - **The condition:** `rustyline`'s risk is the redraw of long and
+    multi-line commands (S6), and S3's Ctrl-X chords and Up and Down
+    inside a multi-line command. Before the rest is built on it, a test
+    program shows a three-line command at 40 columns, moves between
+    commands and inside one, uses the chords, resizes, and prints from
+    outside the read. Any residue on the screen, or a key it can't
+    bind, sends the choice to `reedline`, recorded here.
+- **D3. Our own image output,** rather than `viuer` or `ratatui-image`.
+  Approved by the maintainer 2026-12-15.
+  - **What:** the kitty and iTerm2 protocols (the image in base64, in
+    chunks) and Unicode half-blocks are written here; sixel is encoded
+    by `icy_sixel` (pure Rust). Decoding through the `image` crate,
+    limited to PNG, JPEG and GIF. SVG rasterized by `resvg`, behind a
+    feature `svg`, on by default, that a packager may turn off; without
+    it, an SVG splash is a one-line warning (S8).
+  - **Why:** S9's probe and `--doctor` are ours anyway, so detection
+    lives in one place; exact control over the size and centering S8
+    asks for; no C dependency. `viuer`'s sixel needs libsixel (C), and it
+    probes the terminal on its own; `ratatui-image` brings all of
+    `ratatui` for one picture, and its API changes often. The cost: a
+    few hundred lines, tested by the escape sequences they write.
+  - **SVG and fonts:** `resvg` renders text with the fonts installed on
+    the machine; an SVG whose title is text may lose it on a bare
+    system. The README says so (S13).
+- **D4. The crates.io name reserved** at `0.0.0`, as prototools' crates
+  were: a `0.0.0` crate whose description says it is reserved, published
+  by the maintainer from their machine; the first real release comes
+  from CI by trusted publishing, configured on crates.io once the GitHub
+  repository exists. Done 2026-12-15: `teleprompt 0.0.0` on crates.io,
+  published by douzebis.
+- **D5. The name `teleprompt`.** Checked 2026-12-15: free on crates.io,
+  in nixpkgs (which has an unrelated GUI `teleprompter`) and at
+  `github.com/douzebis/teleprompt`. Taken on PyPI and npm by unrelated
+  projects (a Python package; a browser teleprompter), which doesn't
+  stop us; the README's first sentence says what this one is. Approved
+  by the maintainer 2026-12-15.
+- **D6. Multi-line commands marked by fenced blocks** (`#{` … `#}`, S2),
+  rather than:
+  - **guessing from Bash syntax** (open quotes, `<<`, `if`): right
+    almost always, which G5 rules out (N6);
+  - **asking `bash -n` where a command ends:** it accepts a
+    here-document cut short with only a warning, so it can't tell an
+    open one from a closed one;
+  - **blank-line-separated paragraphs as commands:** breaks every
+    prototype deck, where blank lines are pauses.
+
+  Fences are comments, so the deck stays valid Bash (G3); explicit, so
+  never wrong; lengthened like Markdown's, so any content fits.
+  Approved by the maintainer 2026-12-15, with this spelling (over
+  `#>>>` / `#<<<` and `# teleprompt: begin` / `end`).
+- **D7. Safe defaults on stage** (S3, S7): Ctrl-C restores the command
+  instead of quitting; Ctrl-D asks before quitting, and offers to save;
+  the end of the script waits for the presenter; a hang-up, a kill or a
+  panic leaves unsaved edits in `talk.sh.unsaved`; a session ended by
+  `exit` can be restarted. Rather than the prototype's (Ctrl-C quits,
+  the last command quits), where one slip ends the talk and stops what
+  the deck started. Approved by the maintainer 2026-12-15, each part
+  (Ctrl-C restores, quitting always asks, the `(end)` prompt, the
+  restart offer), over: Ctrl-C doing nothing, or quitting after a
+  confirmation; asking only when there is something to save; quitting
+  after the last command; quitting, or restarting silently, when the
+  session ends.
+- **D8. Bash 5.1 or later, Rust as the dependencies need** (S4, S12).
+  5.1 (2020) is in every maintained Linux distribution; macOS's
+  `/bin/bash` (3.2) is not supported, and the message says how to get a
+  newer one. Approved by the maintainer 2026-12-15 (the principle; the
+  exact floor may rise if the session test, S4, needs a later Bash,
+  recorded here).
+- **D9. Ctrl-X chords as the alternatives to the function keys** (S3),
+  rather than Alt: macOS terminals don't send Alt (Option) by default,
+  and Emacs users know Ctrl-X; and rather than single Ctrl keys, almost
+  all taken by readline. Approved by the maintainer 2026-12-15.
+
+## Test plan
+
+As S12's tests, plus, before the first release:
+
+1. The prototype's decks (`grehack2026.sh` with its `.init`, minus the
+   helpers of N1 moved to the init) run unchanged, by hand, in kitty,
+   xterm and tmux, and pass `--check`.
+2. `teleprompt --doctor` in kitty, xterm, the Linux console, tmux, and
+   `TERM=dumb`, each as S9 says.
+3. The README's GIF regenerated (S13).
+4. `cargo install --path .` with the declared `rust-version`.
+5. `demo/readme.sh` passes `--rehearse` in CI.
+
+## Measured outcome
+
+Filled in at implementation.

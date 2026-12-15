@@ -1,0 +1,8 @@
+# SPDX-FileCopyrightText: 2026 Frederic Ruget <fred@atlant.is> (GitHub: @douzebis)
+#
+# SPDX-License-Identifier: MIT
+
+# The toolchain the Nix build uses; bumped with it.
+[toolchain]
+channel = "1.95.0"
+components = ["rust-src", "rustfmt", "clippy"]

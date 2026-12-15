@@ -1,0 +1,23 @@
+# SPDX-FileCopyrightText: 2026 Frederic Ruget <fred@atlant.is> (GitHub: @douzebis)
+#
+# SPDX-License-Identifier: MIT
+
+[package]
+name         = "teleprompt"
+version      = "0.1.0-dev"
+edition      = "2021"
+rust-version = "1.85"
+description  = "A scripted demo shell for live terminal demos: step through your commands, edit them on the fly, run them for real"
+license      = "MIT"
+repository   = "https://github.com/douzebis/teleprompt"
+readme       = "README.md"
+keywords     = ["demo", "terminal", "presentation", "shell", "teleprompter"]
+categories   = ["command-line-utilities"]
+exclude      = ["/demo", "/docs", "/nixpkgs", "/.github", "/stash"]
+
+[dependencies]
+
+[profile.release]
+lto = true
+codegen-units = 1
+strip = true
