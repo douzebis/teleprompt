@@ -219,8 +219,21 @@ is not used, because macOS terminals don't send it by default.
 
 - **One Bash session for the whole demo:** state carries over (`cd`,
   variables, functions, aliases, `set -e` if the deck wants it, the init
-  file's definitions). Bash 5.1 or later, checked at start (S11); the
-  version is reported by the session itself, not guessed from a path.
+  file's definitions).
+- **Which Bash:** `TELEPROMPT_BASH`, else `bash` on `PATH`; teleprompt
+  ships none, so it checks the one it finds, at every start:
+  - the session's first message on the channel is a handshake carrying
+    `BASH_VERSINFO`; the version is Bash's own report, never parsed
+    from `--version` or guessed from a path;
+  - older than 5.1 (D8): exit 1 (S11);
+  - not Bash at all (`dash`, `zsh`, a typo): the program exits, or
+    sends no handshake within 5 seconds (the only timeout, on a path
+    that is already a failure); exit 1, naming it ("`/bin/dash` is not
+    Bash 5.1 or later");
+  - newer than the newest Bash the tests ran against: it runs, with no
+    warning on stage; `--doctor` and `--check` say it is untested;
+  - `--version` and `--doctor` show the Bash found, its path and
+    version.
 - **Bash runs in a pseudo-terminal** that teleprompt creates, as the
   leader of its own session, with job control on; its standard input,
   output and error are the pseudo-terminal.
@@ -310,6 +323,41 @@ is not used, because macOS terminals don't send it by default.
 - **Output between commands:** what the session writes while the prompt
   is up (a background job) is printed above the prompt through the line
   editor (D2), never over it.
+- **The emergency stop** (D10). Bash can lose a Ctrl-C typed in the
+  microseconds after it starts a command; since Bash 5.3 it can then be
+  left owning the terminal while it waits for that command, so that every
+  further Ctrl-C goes to Bash, which ignores it: the step is stuck until
+  the command ends (a Bash bug, present in 5.3 and in Bash's development
+  branch as of 2026-12-11; a report with a fix is being prepared for
+  upstream). teleprompt gives the presenter a
+  way out that doesn't depend on Bash:
+  - **The trigger:** a third Ctrl-C within 2 seconds while a step runs,
+    **and**, when the third arrives, the terminal's foreground process
+    group is Bash's own (read with `tcgetpgrp` on the pseudo-terminal).
+    That is the stuck state. A program that handles Ctrl-C itself (an
+    editor, a REPL) owns the terminal, so pressing Ctrl-C repeatedly in it
+    never fires the trigger. A loop running in Bash itself also leaves the
+    terminal with Bash, but Bash interrupts its own loop at the first
+    Ctrl-C, so three are never needed. The three Ctrl-Cs are relayed to
+    the session as usual; the trigger only watches them.
+  - **The scope:** the process groups of the session created during the
+    current step. When a step starts, teleprompt records the process
+    groups in Bash's session; the step's groups are those present when
+    the trigger fires and absent from that record. Groups that existed
+    before the step (servers the init file or earlier steps started) are
+    never touched. If a process ID was reused, the error is on the safe
+    side: a group that looks old is spared. Bash's own group is never in
+    the scope.
+  - **The action:** teleprompt prints, above the command's output, one
+    line naming the groups (leader's pid and command line) and asks
+    "Stop them? (Y/n)". On yes, it sends SIGINT to each group, then
+    SIGKILL after 1 second to those still alive, re-reading the step's
+    groups before each signal (a group created meanwhile is included).
+    Bash, no longer waiting, reports the step's status as usual. On no,
+    or if the step's set is empty, nothing is sent, and the line says so.
+  - **Platforms:** the session's processes are listed through `/proc` on
+    Linux and `proc_listallpids` on macOS; a process's session and group
+    are read with `getsid` and `getpgid`.
 
 ### S6. The prompt and the display
 
@@ -326,9 +374,16 @@ is not used, because macOS terminals don't send it by default.
   leaves no residue, whatever the width and the number of lines.
   Resizing at the prompt redraws at the new width. Wide characters (CJK,
   emoji) count as two columns. Tabs (a `<<-` here-document) are shown as
-  spaces to the next multiple of 8 and kept as tabs. A command taller
-  than the terminal is drawn without corruption; `--check` warns about
-  commands over 20 lines.
+  spaces to the next multiple of 8 and kept as tabs.
+- **A command taller than the terminal** (a long here-document) is shown,
+  run and left without residue like any other; its first lines scroll
+  off the top, as a long `cat` would. A terminal can't scroll back, so
+  **the lines off screen can't be edited:** the cursor never enters
+  them; a key that would move it there (Up, a jump to the start of the
+  command) is refused, with a dimmed note ("lines above are off
+  screen"). Which lines are off screen is computed with the editor's
+  own width rules (wide characters, tabs, wrapping), and tested at
+  several sizes. `--check` notes commands over 20 lines.
 
 ### S7. Saving, quitting, suspending, signals
 
@@ -491,7 +546,11 @@ no. Nothing is decided by a short timeout.
     ahead while a command ends; a background job writing while the
     prompt is up; a command that leaves mouse tracking on; a terminal
     query answered through the relay; output without a final newline;
-    `exit` in a deck, then restart; SIGHUP with unsaved changes (the
+    `exit` in a deck, then restart; the emergency stop (the stuck state
+    produced deterministically by a test that gives the terminal to
+    Bash while a child runs; three Ctrl-Cs in a program that handles
+    them, which must not fire it; a server started before the step,
+    which must survive it); SIGHUP with unsaved changes (the
     `.unsaved` file); the exit hooks, the session alive and ended;
     `TERM=dumb`; a resize; a terminal that answers nothing;
   - **`--check` and `--rehearse`** on sample decks, good and broken;
@@ -591,13 +650,38 @@ The README decides whether people try it. In this order:
   - **`reedline`** (Nushell's editor) is stronger on multi-line editing,
     but needs a pre-filled buffer by hand and file name completion
     written from scratch, and its API follows Nushell's needs.
-  - **The condition:** `rustyline`'s risk is the redraw of long and
-    multi-line commands (S6), and S3's Ctrl-X chords and Up and Down
-    inside a multi-line command. Before the rest is built on it, a test
-    program shows a three-line command at 40 columns, moves between
-    commands and inside one, uses the chords, resizes, and prints from
-    outside the read. Any residue on the screen, or a key it can't
-    bind, sends the choice to `reedline`, recorded here.
+  - **Checked 2026-12-15** with `rustyline` 19.0.0, by a test program
+    driven through a pseudo-terminal, its screen read back by a terminal
+    emulator (`pyte`): every requirement of S3 and S5 passes; no residue
+    in 1,040 screen comparisons at 40×24 and 80×24 (wrapping,
+    multi-line, tabs, CJK and emoji, a 30-line command). Not covered by
+    the emulator: rewrapping on resize, checked by hand in kitty and
+    xterm (test plan). Editing lines scrolled off the top can't work in
+    any editor that draws in place; S6 rules it out.
+  - **How a command is put in the editor:** the editor stays open while
+    the presenter moves between commands, so that `rustyline` erases and
+    redraws (the part that passed); only Enter and quitting end a read.
+    `rustyline` has no public call that swaps the whole buffer cleanly
+    (its replace command leaves the cursor at the start and puts the old
+    text in the kill ring, where Ctrl-Y would paste it). Its history
+    navigation does swap cleanly, so teleprompt gives it a history of
+    one entry, the command to show, and asks for the previous entry.
+    Deterministic, but it relies on how `rustyline` tracks its history
+    position, so:
+    - `rustyline` is pinned to an exact version (`=19.0.0`); an upgrade
+      is a deliberate change, made only with S12's display tests
+      passing;
+    - those tests run in CI, so a change that breaks the swap fails
+      there, not on stage;
+    - undo (Ctrl-_) stops at the command as loaded, so it can't undo
+      the swap itself.
+  - **The prompt** keeps a fixed width while a read is open
+    (`rustyline` measures it once per read): the index is padded
+    (`( 3/42)`).
+  - **`reedline`** was read, not built: clean buffer swaps, but single
+    keys only (no chords), no file completion, Ctrl-Z bound to undo,
+    Rust 1.95; and it asks the terminal for the cursor position on every
+    read, with a 2-second fallback, the pattern G5 rules out.
 - **D3. Our own image output,** rather than `viuer` or `ratatui-image`.
   Approved by the maintainer 2026-12-15.
   - **What:** the kitty and iTerm2 protocols (the image in base64, in
@@ -664,13 +748,29 @@ The README decides whether people try it. In this order:
   and Emacs users know Ctrl-X; and rather than single Ctrl keys, almost
   all taken by readline. Approved by the maintainer 2026-12-15.
 
+- **D10. An emergency stop, narrow** (S5): fires only when Bash owns the
+  terminal during a step, and stops only the process groups the step
+  created. Rather than:
+  - **firing on any triple Ctrl-C:** it would also kill a program that
+    uses Ctrl-C itself (Vim users press it repeatedly to leave insert
+    mode);
+  - **stopping every process group but Bash's:** it would also stop the
+    deck's background servers, which the exit hooks exist to stop at the
+    end, not mid-talk;
+  - **waiting for Bash's fix:** teleprompt uses the presenter's Bash,
+    whatever its version.
+
+  Approved by the maintainer 2026-12-15.
+
 ## Test plan
 
 As S12's tests, plus, before the first release:
 
 1. The prototype's decks (`grehack2026.sh` with its `.init`, minus the
    helpers of N1 moved to the init) run unchanged, by hand, in kitty,
-   xterm and tmux, and pass `--check`.
+   xterm and tmux, and pass `--check`; in each, a resize while a
+   wrapped and a multi-line command is in the editor leaves no residue
+   (the emulator used by the tests doesn't rewrap, D2).
 2. `teleprompt --doctor` in kitty, xterm, the Linux console, tmux, and
    `TERM=dumb`, each as S9 says.
 3. The README's GIF regenerated (S13).

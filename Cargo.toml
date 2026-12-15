@@ -16,6 +16,7 @@ categories   = ["command-line-utilities"]
 exclude      = ["/demo", "/docs", "/nixpkgs", "/.github", "/stash"]
 
 [dependencies]
+libc = "0.2.191"
 
 [profile.release]
 lto = true

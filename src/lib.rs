@@ -1,0 +1,8 @@
+// SPDX-FileCopyrightText: 2026 Frederic Ruget <fred@atlant.is> (GitHub: @douzebis)
+//
+// SPDX-License-Identifier: MIT
+
+//! teleprompt's library: the parts of the program written so far
+//! (docs/specs/0001-teleprompt.md). The binary is still a stub.
+
+pub mod emergency;
