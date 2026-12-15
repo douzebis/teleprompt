@@ -161,7 +161,8 @@ through. teleprompt splits it into commands (its steps) as follows.
   never rewritten.
 - **Errors, with the line number, and teleprompt doesn't start (exit
   1):** a block not closed, a closing fence with no block open, a file
-  not in UTF-8, Windows line endings (CRLF; the message names
+  not in UTF-8, a NUL byte (no Bash string can hold one, so no step can
+  carry it, S4), Windows line endings (CRLF; the message names
   `dos2unix`). A file that is a valid Bash script but trips one of these
   is never half-loaded.
 - **Siblings,** by the script's stem (`talk.sh` → `talk`): `talk.init`
@@ -218,8 +219,8 @@ is not used, because macOS terminals don't send it by default.
 ### S4. The session
 
 - **One Bash session for the whole demo:** state carries over (`cd`,
-  variables, functions, aliases, `set -e` if the deck wants it, the init
-  file's definitions).
+  variables, functions, aliases, the init file's definitions; `set -e`
+  too, with the consequence of item 9 below).
 - **Which Bash:** `TELEPROMPT_BASH`, else `bash` on `PATH`; teleprompt
   ships none, so it checks the one it finds, at every start:
   - the session's first message on the channel is a handshake carrying
@@ -243,30 +244,67 @@ is not used, because macOS terminals don't send it by default.
      `local`, `return`, `break` behave or fail as typed at a prompt, and
      the session survives them;
   2. its standard input is the terminal, never a channel of teleprompt's;
-  3. it sees `$?` and `$_` of the previous command;
+  3. it sees `$?` of the previous command. Not `$_`: Bash sets `$_` to
+     the last argument of the driver's own `eval` when the step returns,
+     and no deterministic way exists to keep the step's value (it would
+     take appending code to the step's text, which breaks a step ending
+     in a here-document and shows in error messages). `$_` works within
+     a step (`mkdir d && cd $_`); the README says so;
   4. aliases defined by one command work in the next;
   5. history expansion is off (`!` is literal: `echo Hello!` works);
   6. a command that is incomplete Bash (`for i in 1 2; do`) is a syntax
      error, reported; never a wait for more input;
   7. Ctrl-C interrupts it, whether an external program or a loop running
      in Bash itself, and the session survives; Ctrl-Z stops it as a job
-     (S5);
-  8. `exit` and `exec` end the session as in a shell (S7).
-- **The channel:** commands go to the session, and its reports come back
-  (status, `$PWD`, job changes), on a private pipe pair, framed by NUL
-  bytes, which no Bash string can contain: no escaping, no length
-  guessing. The pipe file descriptors are numbered high, out of the way
-  of a deck's `exec 3>…`.
-- **How Bash is driven** (the code embedded in teleprompt that reads the
-  channel and runs each command) is chosen by an early test against the
-  session contract, items 1–8, each case automated (S12). Known
-  candidates and their known gaps: a non-interactive Bash looping on
-  `read` and `eval` (Bash won't interrupt a loop of its own on Ctrl-C);
-  an interactive Bash whose prompt hook runs each command (Bash's own
-  Ctrl-C handling, but the hook must survive `break` and keep the
-  terminal as standard input). The one that passes every case is
-  recorded here; if none does, the gap goes to the maintainer before
-  anything is built on it.
+     (S5), and Bash prints its job messages (`[1]+ Stopped`) as in a
+     shell. **One exception is Bash's own:** a Ctrl-C typed in the
+     microseconds after Bash forks a command can be lost, in any
+     terminal; since Bash 5.3 Bash can then be left owning the terminal,
+     stuck until the command ends. A second Ctrl-C recovers in the other
+     cases; the emergency stop (S5, D10) covers this one;
+  8. `exit` and `exec` end the session as in a shell (S7);
+  9. `set -e` makes the session end at the next failing command, as in
+     an interactive Bash; S7's restart offer then applies. The README
+     says so.
+- **How Bash is driven** (checked against items 1–9, each case automated
+  and repeated, on Bash 5.1 and 5.3, 2026-12-15):
+  - `bash --noprofile --noediting --rcfile RC -i`: an interactive Bash,
+    so that Bash handles Ctrl-C and job control itself (item 7). Its
+    standard input is a private pipe, from which it reads the steps as
+    its own input lines; its standard output and error are the
+    pseudo-terminal. An interactive Bash takes its job-control terminal
+    from its standard error, not its input (bash `jobs.c`), so job
+    control works with a pipe as input.
+  - `RC`, embedded in teleprompt: history off (`set +H`, `set +o
+    history`), empty prompts (`PS1`, `PS2`, `PS0`), and a
+    `PROMPT_COMMAND` that reports, after every step, the step's number,
+    its status and `$PWD`, NUL-terminated (no Bash string contains NUL)
+    on a second private pipe. Both pipes sit on high file descriptors,
+    out of the way of a deck's `exec 3>…`.
+  - **A step is one input line:** its number, the restoration of the
+    previous status (a function returning it, for item 3), and the
+    step's text as a `$'…'` string with every byte escaped (`\xHH`),
+    run as `eval -- … </dev/tty`. Whatever the step holds (newlines,
+    quotes, a here-document), the line has none of Bash's special
+    characters, so Bash reads exactly one line; `eval` runs the text at
+    the top level (item 1); `</dev/tty` gives the step the terminal as
+    standard input, not the pipe (item 2).
+  - **A step thrown away before it started.** A Ctrl-C that reaches Bash
+    after it read a step's line but before the line began makes Bash
+    discard the line; its next report carries the previous step's
+    number. On such a stale report, teleprompt sends a sync line with a
+    fresh number; Bash reads its input in order, so if the sync's report
+    arrives without the step's, the step never ran. teleprompt then
+    shows it as interrupted before it started (`[interrupted]`) and
+    moves on, as after any interrupted step. It is not run again and no
+    key is re-sent: the presenter pressed Ctrl-C to stop it.
+  - **Rejected:** a non-interactive Bash looping on `read` and `eval`
+    (a Ctrl-C kills the session, `break` ends it); an interactive Bash
+    whose `PROMPT_COMMAND` runs a loop that reads and runs the steps
+    (`break` breaks the loop, and the session hangs).
+  - **Still open:** Ctrl-Z then `fg` hung once in 1,000 runs on Bash
+    5.3, cause not established. It is investigated before the session
+    is built on this design.
 - **Liveness:** the session is known to have ended when `waitpid`
   reports Bash's exit, never by an end of file on a pipe (a background
   job may hold the pipe open).
@@ -532,7 +570,7 @@ no. Nothing is decided by a short timeout.
     commands, on generated scripts (property test); the comment lexer;
     the prompt template; the capability decisions from given answers;
     the image encoders, by the escape sequences they write;
-  - **the session contract** (S4, items 1–8), each case, against the
+  - **the session contract** (S4, items 1–9), each case, against the
     Bash found and against the oldest supported (5.1);
   - **end-to-end, through a pseudo-terminal** (`expectrl` or
     `portable-pty`): a script run step by step; a `cd` that carries

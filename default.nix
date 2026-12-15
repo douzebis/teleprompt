@@ -82,29 +82,20 @@ let
   '';
 
   # The oldest Bash teleprompt supports (spec 0001 D8), for testing the
-  # session against it (S12). nixpkgs has only the current Bash; this one
-  # is installed as bash-5.1, beside it.
-  bash51 = pkgs.stdenv.mkDerivation {
-    pname = "bash";
-    version = "5.1";
-    src = pkgs.fetchurl {
-      url = "mirror://gnu/bash/bash-5.1.tar.gz";
-      sha256 = "1alv68wplnfdm6mh39hm57060xgssb9vqca4yr1cyva0c342n0fc";
-    };
-    # Written before C23, which current compilers default to.
-    env.NIX_CFLAGS_COMPILE = "-std=gnu17";
-    # ncurses, as nixpkgs' Bash: the bundled termcap no longer compiles.
-    buildInputs = [ pkgs.ncurses ];
-    configureFlags = [
-      "--without-bash-malloc"
-      "--with-curses"
-    ];
-    postInstall = ''
-      mv $out/bin/bash $out/bin/bash-5.1
-      rm -f $out/bin/bashbug
-    '';
-    meta.mainProgram = "bash-5.1";
-  };
+  # session against it (S12): 5.1 with its 16 upstream patches, as Ubuntu
+  # 22.04 and RHEL 9 ship it, from the last NixOS release that packaged it
+  # (22.05; prebuilt in the binary cache). Installed as bash-5.1, beside
+  # the current Bash.
+  nixos2205 = import (fetchTarball {
+    # nixos-22.05 @ 380be19fbd2d9079f677978361792cb25e8a3635, its last commit.
+    url = "https://github.com/NixOS/nixpkgs/archive/380be19fbd2d9079f677978361792cb25e8a3635.tar.gz";
+    sha256 = "154x9swf494mqwi4z8nbq2f0sp8pwp4fvx51lqzindjfbb9yxxv5";
+  }) { inherit (pkgs) system; };
+
+  bash51 = pkgs.runCommand "bash-5.1-p16" { meta.mainProgram = "bash-5.1"; } ''
+    mkdir -p $out/bin
+    ln -s ${nixos2205.bashInteractive}/bin/bash $out/bin/bash-5.1
+  '';
 
   devShell = pkgs.mkShell {
     name = "teleprompt-dev";
@@ -120,6 +111,8 @@ let
       bash51
       # Reads a terminal's screen back, for display tests and experiments.
       (pkgs.python3.withPackages (ps: [ ps.pyte ]))
+      # Python's linter, which the edit hook runs on Python files.
+      pkgs.ruff
     ];
     # Lets hooks tell this repository's shell from another's.
     NIXSHELL_REPO = toString ./.;

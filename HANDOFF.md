@@ -53,11 +53,13 @@ the spec as a deliverable on a par with the code.
 
 | path | state |
 |---|---|
-| `docs/specs/0001-teleprompt.md` | the specification, **draft**, decisions D1–D9 approved; two technical points settled by tests first (S4, D2) |
+| `docs/specs/0001-teleprompt.md` | the specification, **draft**, decisions D1–D10 approved; the session's driver (S4) and the editor (D2) settled by experiment |
 | `instructions.md` | the standing rules: specs, commits, lints, REUSE, builds |
 | `src/main.rs` | a stub that says it isn't implemented and exits 2 |
-| `Cargo.toml`, `Cargo.lock` | the crate, `0.1.0-dev`, no dependency yet, `rust-version = "1.85"` |
-| `default.nix`, `shell.nix` | crane build; `nix-build -A ci` runs fmt, clippy, tests, REUSE, nixfmt, the package |
+| `src/lib.rs`, `src/emergency.rs` | the emergency stop's process handling (S5, D10): trigger, foreground group, the step's process groups, the stop |
+| `tests/emergency.rs` | its tests, on real sessions and process groups |
+| `Cargo.toml`, `Cargo.lock` | the crate, `0.1.0-dev`, `libc` its one dependency, `rust-version = "1.85"` |
+| `default.nix`, `shell.nix` | crane build; `nix-build -A ci` runs fmt, clippy, tests, REUSE, nixfmt, the package; the dev shell adds `bash-5.1` (5.1.16, from NixOS 22.05), python3 with `pyte`, `ruff` |
 | `.github/workflows/nix.yaml` | CI: `nix-build -A ci` on Linux x86-64, Linux arm64, macOS; the declared Rust version with plain cargo |
 | `.github/workflows/publish.yaml` | release on a `v*` tag: verify, then publish to crates.io by trusted publishing, after approval in the `crates-io` environment |
 | `nixpkgs/pkgs/by-name/te/teleprompt/package.nix` | the staged recipe, hashes `lib.fakeHash` until the first tag |
@@ -65,8 +67,8 @@ the spec as a deliverable on a par with the code.
 | `README.md` | an outline, aimed at adoption; the GIF's place marked |
 | `CHANGELOG.md`, `LICENSE`, `LICENSES/`, `REUSE.toml` | in place; `reuse lint` passes |
 
-**Nothing is committed yet.** The repository is initialized on `main`
-with every file untracked: the first commit is the maintainer's call.
+On `main`, committed at the maintainer's word; not pushed (no GitHub
+repository yet).
 
 ## Open items, in order
 
@@ -74,12 +76,14 @@ with every file untracked: the first commit is the maintainer's call.
    `nix-build -A ci` passes.
 2. **The maintainer's decisions on spec 0001** (D1–D9). Where they stand:
    - **D1, approved 2026-12-15:** Bash in a pseudo-terminal behind a
-     transparent relay. One point stays open: how Bash is driven so
-     that it meets the session contract (S4, items 1–8); an early
-     automated test settles it, and a gap goes to the maintainer.
-   - **D2, approved 2026-12-15:** `rustyline`, on the condition of a
-     redraw test at narrow widths first (the spec says what it shows);
-     `reedline` if it fails.
+     transparent relay. How Bash is driven is settled (S4): an
+     interactive Bash reading its steps from a pipe, each step one
+     escaped line, reports from `PROMPT_COMMAND`. Known gaps, accepted:
+     `$_` isn't carried between steps; `set -e` ends the session.
+   - **D2, approved 2026-12-15:** `rustyline` 19.0.0, pinned exactly,
+     checked through a pseudo-terminal (no residue in 1,040 screen
+     comparisons); commands swapped in through a one-entry history.
+   - **D10, approved 2026-12-15:** the emergency stop (S5).
    - **D3, approved 2026-12-15:** our own kitty, iTerm2 and half-block
      output, `icy_sixel` for sixel, `resvg` behind a default feature,
      the `image` crate limited to PNG, JPEG and GIF.
@@ -89,10 +93,12 @@ with every file untracked: the first commit is the maintainer's call.
      fenced blocks; safe defaults on stage; Ctrl-X chords. The
      maintainer's direction behind them: user-friendly defaults, robust
      over clever, the format extended but close to native Bash.
-   - **All decisions are made.** What stays open is technical, settled
-     by tests at the start of the implementation: how Bash is driven
-     (S4's session contract) and `rustyline`'s redraw and chords (D2).
-3. **The first commit,** at the maintainer's word.
+   - **All decisions are made.**
+3. **Before the session is built on S4's design:** Ctrl-Z then `fg`
+   hung once in 1,000 runs on Bash 5.3, cause unknown. Investigate it to
+   the execution path (a hang caught in the act, strace timelines,
+   Bash's source), in the main session, with the maintainer following.
+   The research's harness and traces: see "The Bash Ctrl-C race" below.
 4. **The GitHub repository** `douzebis/teleprompt`: the maintainer
    creates it. Then, on crates.io, trusted publishing for that
    repository, workflow `publish.yaml`, environment `crates-io`; and on
@@ -109,6 +115,29 @@ with every file untracked: the first commit is the maintainer's call.
    PR (`teleprompt: init at 0.1.0`) with a PR description and a briefing
    for review, as the prototools PRs had (`../oss-prototools/nixpkgs/pr-*.md`
    are the models).
+
+## The Bash Ctrl-C race, and the research files
+
+The session research (2026-12-15) found a Bash bug: a Ctrl-C typed in
+the microseconds after Bash forks a command is lost, and since Bash 5.3
+Bash can be left owning the terminal, stuck until the command ends
+(spec S4 item 7; the emergency stop, S5 and D10, is teleprompt's answer).
+A note with the analysis and a tested partial fix was forwarded by the
+maintainer to Fable, to confirm and file upstream (bug-bash). It is not
+teleprompt's to file.
+
+The research files are kept outside the repository, in
+`/home/experiment/code/teleprompt-research/` (280 MB, not versioned):
+
+| path | what |
+|---|---|
+| `bash-sigint-fork-race-note.md`, `.diff` | the note for Fable, and its patch |
+| `session-research/` | the session harness (`harness.py`, `rc_c.bash`, `tests.py`), the hang tools (`verify_hang.py`, `hangstats.py`, `capture_owner.py`, `fgcase.py`), `traces/`, Bash 5.3's source, the logs |
+| `editor-research/` | the `rustyline` test program and its screen checks (D2) |
+| `bash-devel/`, `bash-patched/` | Bash's `devel` branch (2fa8a80), built, without and with the patch |
+
+The note itself names the copies in the previous session's scratchpad,
+which may be gone; the files are the same here.
 
 ## The prototype
 
