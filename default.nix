@@ -113,6 +113,8 @@ let
       (pkgs.python3.withPackages (ps: [ ps.pyte ]))
       # Python's linter, which the edit hook runs on Python files.
       pkgs.ruff
+      # Backtraces of a hung Bash, for the session's investigations.
+      pkgs.gdb
     ];
     # Lets hooks tell this repository's shell from another's.
     NIXSHELL_REPO = toString ./.;

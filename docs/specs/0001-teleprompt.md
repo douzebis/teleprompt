@@ -261,7 +261,15 @@ is not used, because macOS terminals don't send it by default.
      microseconds after Bash forks a command can be lost, in any
      terminal; since Bash 5.3 Bash can then be left owning the terminal,
      stuck until the command ends. A second Ctrl-C recovers in the other
-     cases; the emergency stop (S5, D10) covers this one;
+     cases; the emergency stop (S5, D10) covers this one. **A second,
+     from the same window:** a Ctrl-Z typed then can stop the new
+     process before Bash has recorded it as a job; Bash then creates the
+     job already stopped and never makes it the current job, so `fg`
+     alone fails (`fg: current: no such job`) while `fg %N` works. S5's
+     stopped message detects this and names the job. (A Ctrl-Z slightly
+     earlier is simply lost, the child still ignoring SIGTSTP; a second
+     press works.) Reports with the analysis are being prepared for
+     upstream (`teleprompt-research/fg-hang/`);
   8. `exit` and `exec` end the session as in a shell (S7);
   9. `set -e` makes the session end at the next failing command, as in
      an interactive Bash; S7's restart offer then applies. The README
@@ -280,7 +288,19 @@ is not used, because macOS terminals don't send it by default.
     `PROMPT_COMMAND` that reports, after every step, the step's number,
     its status and `$PWD`, NUL-terminated (no Bash string contains NUL)
     on a second private pipe. Both pipes sit on high file descriptors,
-    out of the way of a deck's `exec 3>…`.
+    out of the way of a deck's `exec 3>…`. After a step that ended
+    stopped (status 148), the report adds the session's stopped jobs:
+    whether Bash has a live current job, and the numbers of the stopped
+    jobs. Bash prints job numbers only as the `[N]` heading a `jobs`
+    line, so they are read there, and each is verified: `jobs -p %N`
+    must give a pid that `jobs -s -p` lists as stopped, so a step whose
+    text contains a line like `[9]` can't fake one. A job counts as
+    current only while it lives (a terminated job stays in Bash's table
+    until Bash reports it). The function is in
+    `teleprompt-research/fg-hang/stopped-jobs.bash`, tested on 5.1 and
+    5.3 (no jobs, a running one, a stopped one with a fake `[9]` line,
+    jobs just killed); not yet observed in the bug state itself, which
+    takes a capture run.
   - **A step is one input line:** its number, the restoration of the
     previous status (a function returning it, for item 3), and the
     step's text as a `$'…'` string with every byte escaped (`\xHH`),
@@ -302,9 +322,10 @@ is not used, because macOS terminals don't send it by default.
     (a Ctrl-C kills the session, `break` ends it); an interactive Bash
     whose `PROMPT_COMMAND` runs a loop that reads and runs the steps
     (`break` breaks the loop, and the session hangs).
-  - **Still open:** Ctrl-Z then `fg` hung once in 1,000 runs on Bash
-    5.3, cause not established. It is investigated before the session
-    is built on this design.
+  - **Ctrl-Z then `fg`,** the hang the first research left open (once
+    in 1,000 runs on 5.3): not a hang but item 7's second Bash bug, `fg`
+    failing on a job that isn't current. Captured twice and explained
+    from Bash's source, 2026-12-16 (`teleprompt-research/fg-hang/`).
 - **Liveness:** the session is known to have ended when `waitpid`
   reports Bash's exit, never by an end of file on a pipe (a background
   job may hold the pipe open).
@@ -355,8 +376,14 @@ is not used, because macOS terminals don't send it by default.
     attributes, and turns off mouse tracking, application keypad mode,
     bracketed paste and the kitty keyboard protocol, so that a command
     that crashed (or forgot) doesn't break the prompt;
-  - `[exit N]` in red if it failed; `[stopped]` if it was stopped
-    (Ctrl-Z), the job left in the session for a later `fg`;
+  - `[exit N]` in red if it failed; if it was stopped (Ctrl-Z), the job
+    is left in the session, and the line names it, from S4's report of
+    the stopped jobs: `[stopped: job 2, fg resumes it]`. When Bash has
+    stopped jobs but no current job (S4 item 7, Bash's fork-window
+    bug), `fg` alone would fail, so the line says so and gives the
+    command that works: `[stopped: job 2; Bash lost track of it, use
+    fg %2]`. With several stopped jobs, the newest (highest number) is
+    named; `jobs` lists them all;
   - then the next command.
 - **Output between commands:** what the session writes while the prompt
   is up (a background job) is printed above the prompt through the line
