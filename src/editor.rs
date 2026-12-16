@@ -286,6 +286,9 @@ struct State {
     /// The number of commands when the read began: the prompt's width
     /// follows its digits.
     count: usize,
+    /// The line being edited, as last drawn: what an end without the
+    /// presenter saves (S7).
+    current: Option<String>,
 }
 
 type Shared = Arc<Mutex<State>>;
@@ -334,7 +337,12 @@ fn styled(line: &str, code: &str, comment: &str) -> String {
 
 impl Highlighter for TeleHelper {
     fn highlight<'l>(&self, line: &'l str, _pos: usize) -> Cow<'l, str> {
-        if self.state.lock().expect("state").accepted {
+        let accepted = {
+            let mut st = self.state.lock().expect("state");
+            st.current = Some(line.to_string());
+            st.accepted
+        };
+        if accepted {
             // As run (S5): bold white, the comment part bold blue.
             Cow::Owned(styled(line, "\x1b[0;1;37m", "\x1b[0;1;34m"))
         } else if lexer::comments(line).is_empty() {
@@ -663,6 +671,7 @@ impl Editor {
             template,
             info,
             count: 0,
+            current: None,
         }));
         let config = Config::builder().auto_add_history(false).build();
         let mut rl: Rustyline<TeleHelper, OneEntry> =
@@ -735,6 +744,25 @@ impl Editor {
         f(&mut self.state.lock().expect("state").deck)
     }
 
+    /// The commands as edited, the line being edited included: for an end
+    /// without the presenter (S7). Never blocks (a panic may come while
+    /// the state is held): `None` if it can't be read now.
+    pub fn rescue_deck(&self) -> Box<dyn Fn() -> Option<Vec<String>> + Send> {
+        let state = self.state.clone();
+        Box::new(move || {
+            let st = match state.try_lock() {
+                Ok(st) => st,
+                Err(std::sync::TryLockError::Poisoned(e)) => e.into_inner(),
+                Err(std::sync::TryLockError::WouldBlock) => return None,
+            };
+            let mut texts = st.deck.texts();
+            if let (false, Some(current)) = (st.deck.at_end(), &st.current) {
+                texts[st.deck.index] = current.clone();
+            }
+            Some(texts)
+        })
+    }
+
     pub fn set_info(&self, info: PromptInfo) {
         self.state.lock().expect("state").info = info;
     }
@@ -746,6 +774,7 @@ impl Editor {
             let mut st = self.state.lock().expect("state");
             st.accepted = false;
             st.action = None;
+            st.current = None;
             let count = st.deck.slots.len();
             st.count = count;
             let text = if st.deck.at_end() {
@@ -768,7 +797,10 @@ impl Editor {
         let line = match result {
             Ok(line) => line,
             Err(rustyline::error::ReadlineError::Interrupted) => String::new(),
-            Err(rustyline::error::ReadlineError::Eof) => return Ok(Action::Quit),
+            // The terminal is gone: the caller ends as on SIGHUP (S7).
+            Err(rustyline::error::ReadlineError::Eof) => {
+                return Err(rustyline::error::ReadlineError::Eof)
+            }
             Err(e) => return Err(e),
         };
         if let Some(action) = st.action.take() {

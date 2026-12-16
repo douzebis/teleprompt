@@ -11,7 +11,7 @@
 use std::path::Path;
 use std::process::ExitCode;
 
-use teleprompt::{app, cli, script};
+use teleprompt::{app, cli, rescue, script};
 
 fn main() -> ExitCode {
     cli::complete_if_requested();
@@ -49,5 +49,12 @@ fn main() -> ExitCode {
         eprintln!("teleprompt: --check and --rehearse are not implemented yet (docs/specs/0001-teleprompt.md S10)");
         return ExitCode::FAILURE;
     }
+    // S7: SIGHUP, SIGTERM and panics end teleprompt cleanly; installed
+    // before any other thread starts.
+    if let Err(e) = rescue::watch_signals() {
+        eprintln!("teleprompt: {e}");
+        return ExitCode::FAILURE;
+    }
+    rescue::on_panic();
     app::run(&cli, &path, script)
 }

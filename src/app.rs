@@ -13,6 +13,7 @@ use std::time::Duration;
 use crate::cli::Cli;
 use crate::editor::{self, Action, Deck, Editor, PromptInfo};
 use crate::relay::{self, StepEnd, Terminal, Winch};
+use crate::rescue::{self, Rescue};
 use crate::save;
 use crate::script::{self, Script};
 use crate::session::{self, Event, Outcome, Session};
@@ -319,8 +320,40 @@ pub fn run(cli: &Cli, path: &Path, script: Script) -> ExitCode {
     // Whether the session's exit hooks have run (when it ended by itself).
     let mut hooks_done = false;
 
+    // S7: what an end without the presenter needs, kept current.
+    rescue::update(|r| {
+        *r = Some(Rescue {
+            script: app.path.clone(),
+            shebang: app.shebang.clone(),
+            file_commands: app.file_commands.clone(),
+            deck: editor.rescue_deck(),
+            bash_pid: session.pid(),
+            bash: session.bash().to_path_buf(),
+            hooks: session.hooks().to_vec(),
+            cwd: session
+                .last()
+                .map(|r| r.pwd.clone())
+                .unwrap_or_else(|| PathBuf::from("/")),
+            termios: Some(*term.saved()),
+        })
+    });
+    if let Some(note_text) = rescue::leftover_note(&app.path) {
+        note(&note_text);
+    }
+
     loop {
         editor.set_info(info(&session, &app.name));
+        rescue::update(|r| {
+            if let Some(r) = r {
+                r.bash_pid = session.pid();
+                r.hooks = session.hooks().to_vec();
+                r.cwd = session
+                    .last()
+                    .map(|l| l.pwd.clone())
+                    .unwrap_or_else(|| r.cwd.clone());
+                r.file_commands = app.file_commands.clone();
+            }
+        });
         // Keys a command left unread (S5's handover).
         let (prefill, run_now) = if typeahead.is_empty() {
             (None, None)
@@ -352,6 +385,8 @@ pub fn run(cli: &Cli, path: &Path, script: Script) -> ExitCode {
             }
             None => match read(&mut editor, &mut session, prefill) {
                 Ok(a) => a,
+                // The terminal is gone (S7): as on SIGHUP.
+                Err(rustyline::error::ReadlineError::Eof) => rescue::end_on_signal(libc::SIGHUP),
                 Err(e) => {
                     eprintln!("teleprompt: {e}");
                     break;

@@ -24,16 +24,54 @@ struct Screen {
     child: Child,
     parser: Arc<Mutex<vt100::Parser>>,
     dir: PathBuf,
+    /// Stops the reader thread (which waits with poll, so it can stop).
+    stop: Arc<std::sync::atomic::AtomicBool>,
+    reader: Option<std::thread::JoinHandle<()>>,
 }
 
 impl Screen {
     /// teleprompt on `deck` (written as `deck.sh` in a fresh directory,
     /// which is also `HOME` and the working directory).
     fn launch(name: &str, deck: &str, args: &[&str]) -> Screen {
+        let mut argv: Vec<String> = vec![env!("CARGO_BIN_EXE_teleprompt").into()];
+        argv.extend(args.iter().map(|a| a.to_string()));
+        argv.push("deck.sh".into());
+        Screen::spawn(name, deck, &argv)
+    }
+
+    /// An interactive Bash with job control in the terminal, as a
+    /// presenter's shell, `teleprompt deck.sh` typed at its prompt.
+    fn launch_in_shell(name: &str, deck: &str) -> Screen {
+        let bash = std::env::var("TELEPROMPT_BASH").unwrap_or_else(|_| "bash".into());
+        let argv = [bash, "--norc".into(), "--noprofile".into(), "-i".into()];
+        let s = Screen::spawn(name, deck, &argv);
+        s.keys(format!("PS1='$ '; {} deck.sh\r", env!("CARGO_BIN_EXE_teleprompt")).as_bytes());
+        s
+    }
+
+    /// As `launch`, with `deck.sh.unsaved` already there.
+    fn spawn_keeping(name: &str, deck: &str, unsaved: &str) -> Screen {
         let dir =
             std::env::temp_dir().join(format!("teleprompt-app-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("deck.sh.unsaved"), unsaved).unwrap();
+        Screen::spawn_in(
+            dir,
+            deck,
+            &[env!("CARGO_BIN_EXE_teleprompt").into(), "deck.sh".into()],
+        )
+    }
+
+    fn spawn(name: &str, deck: &str, argv: &[String]) -> Screen {
+        let dir =
+            std::env::temp_dir().join(format!("teleprompt-app-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        Screen::spawn_in(dir, deck, argv)
+    }
+
+    fn spawn_in(dir: PathBuf, deck: &str, argv: &[String]) -> Screen {
         std::fs::write(dir.join("deck.sh"), deck).unwrap();
         let (mut master, mut slave) = (0, 0);
         let mut ws = libc::winsize {
@@ -56,11 +94,16 @@ impl Screen {
         // SAFETY: openpty just created both; each is owned once.
         let (master, slave) =
             unsafe { (OwnedFd::from_raw_fd(master), OwnedFd::from_raw_fd(slave)) };
+        // Not inherited by teleprompt: it would keep the terminal open
+        // (and a hang-up would never come).
+        for fd in [master.as_raw_fd(), slave.as_raw_fd()] {
+            // SAFETY: plain fcntl on valid descriptors.
+            unsafe { libc::fcntl(fd, libc::F_SETFD, libc::FD_CLOEXEC) };
+        }
         let slave_raw = slave.as_raw_fd();
-        let mut command = Command::new(env!("CARGO_BIN_EXE_teleprompt"));
+        let mut command = Command::new(&argv[0]);
         command
-            .args(args)
-            .arg("deck.sh")
+            .args(&argv[1..])
             .current_dir(&dir)
             .env("HOME", &dir)
             .env("TERM", "xterm-256color")
@@ -84,9 +127,20 @@ impl Screen {
             0,
         )));
         let (fd, sink) = (master.clone(), parser.clone());
-        std::thread::spawn(move || {
+        let stop = Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let stopping = stop.clone();
+        let reader = std::thread::spawn(move || {
             let mut buf = [0u8; 4096];
-            loop {
+            while !stopping.load(std::sync::atomic::Ordering::Relaxed) {
+                let mut pollfd = libc::pollfd {
+                    fd: fd.as_raw_fd(),
+                    events: libc::POLLIN,
+                    revents: 0,
+                };
+                // SAFETY: polls one valid descriptor.
+                if unsafe { libc::poll(&mut pollfd, 1, 50) } <= 0 {
+                    continue;
+                }
                 // SAFETY: reads into a valid buffer from a descriptor kept
                 // alive by the Arc.
                 let n = unsafe { libc::read(fd.as_raw_fd(), buf.as_mut_ptr().cast(), buf.len()) };
@@ -101,7 +155,32 @@ impl Screen {
             child,
             parser,
             dir,
+            stop,
+            reader: Some(reader),
         }
+    }
+
+    /// Closes the terminal, as closing its window does: teleprompt, its
+    /// session leader, gets SIGHUP.
+    fn hang_up(&mut self) {
+        // The reader first: a read in progress would keep the side open.
+        self.stop.store(true, std::sync::atomic::Ordering::Relaxed);
+        if let Some(reader) = self.reader.take() {
+            reader.join().unwrap();
+        }
+        let null = std::fs::File::options()
+            .read(true)
+            .write(true)
+            .open("/dev/null")
+            .unwrap();
+        // SAFETY: duplicates a valid descriptor over the terminal's side,
+        // closing it in place.
+        unsafe { libc::dup2(null.as_raw_fd(), self.master.as_raw_fd()) };
+    }
+
+    fn signal(&self, signal: libc::c_int) {
+        // SAFETY: plain kill.
+        unsafe { libc::kill(self.child.id() as libc::pid_t, signal) };
     }
 
     fn keys(&self, keys: &[u8]) {
@@ -409,4 +488,64 @@ fn tab_completes_file_names() {
     s.wait_cursor_row("[deck:~ (1/1)]$ cat notes-unique.txt");
     s.keys(ENTER);
     s.wait_row("NOTES");
+}
+
+const HOOK_DECK: &str = "teleprompt_at_exit 'touch hooked'\necho one\n";
+
+#[test]
+fn sigterm_saves_the_edits_aside_and_runs_the_hooks() {
+    let mut s = Screen::launch("sigterm", HOOK_DECK, &[]);
+    s.keys(ENTER);
+    s.wait_cursor_row("[deck:~ (2/2)]$ echo one");
+    // An edit in progress, not yet moved away from.
+    s.keys(b" two");
+    s.wait_cursor_row("[deck:~ (2/2)]$ echo one two");
+    s.signal(libc::SIGTERM);
+    assert_eq!(s.exit_code(), 128 + libc::SIGTERM);
+    assert_eq!(s.deck(), HOOK_DECK);
+    let unsaved = std::fs::read_to_string(s.dir.join("deck.sh.unsaved")).unwrap();
+    assert_eq!(unsaved, "teleprompt_at_exit 'touch hooked'\necho one two\n");
+    assert!(s.dir.join("hooked").exists(), "the exit hook didn't run");
+}
+
+#[test]
+fn sigterm_without_changes_leaves_no_unsaved_file() {
+    let mut s = Screen::launch("sigterm-clean", "echo one\n", &[]);
+    s.wait_cursor_row("[deck:~ (1/1)]$ echo one");
+    s.signal(libc::SIGTERM);
+    assert_eq!(s.exit_code(), 128 + libc::SIGTERM);
+    assert!(!s.dir.join("deck.sh.unsaved").exists());
+}
+
+#[test]
+fn a_closed_terminal_saves_the_edits_aside() {
+    let mut s = Screen::launch("sighup", HOOK_DECK, &[]);
+    s.keys(ENTER);
+    s.wait_cursor_row("[deck:~ (2/2)]$ echo one");
+    s.keys(b" two");
+    s.wait_cursor_row("[deck:~ (2/2)]$ echo one two");
+    s.hang_up();
+    assert_eq!(s.exit_code(), 128 + libc::SIGHUP);
+    let unsaved = std::fs::read_to_string(s.dir.join("deck.sh.unsaved")).unwrap();
+    assert!(unsaved.contains("echo one two"), "{unsaved}");
+    assert!(s.dir.join("hooked").exists(), "the exit hook didn't run");
+}
+
+#[test]
+fn a_leftover_unsaved_file_is_reported_at_start() {
+    let s = Screen::spawn_keeping("leftover", "echo one\n", "echo old\n");
+    s.wait_text("deck.sh.unsaved exists (from ");
+    s.wait_cursor_row("[deck:~ (1/1)]$ echo one");
+}
+
+#[test]
+fn ctrl_z_at_the_prompt_suspends_teleprompt_and_fg_resumes_it() {
+    let s = Screen::launch_in_shell("suspend", "echo one\n");
+    s.wait_cursor_row("[deck:~ (1/1)]$ echo one");
+    s.keys(b"\x1a");
+    s.wait_text("Stopped");
+    s.keys(b"fg\r");
+    s.wait_cursor_row("[deck:~ (1/1)]$ echo one");
+    s.keys(ENTER);
+    s.wait_row("one");
 }

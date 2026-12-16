@@ -159,7 +159,10 @@ through. teleprompt splits it into commands (its steps) as follows.
   chooses the shortest safe fence when it saves (below).
 - **Blank lines and comment-only lines are commands:** shown, and Enter
   moves past them without sending anything to Bash (so `$?` is kept). A
-  `# --- Part 2 ---` line is a way to pause and talk.
+  `# --- Part 2 ---` line is a way to pause and talk. A comment over
+  several lines is a block of comment lines: one command, passed with one
+  Enter (a backslash at the end of a comment doesn't continue it, as in
+  Bash).
 - **A first line starting with `#!`** is not a command; it is kept when
   saving.
 - **What runs is the command's text, exactly:** continuation lines and
@@ -544,8 +547,14 @@ is not used, because macOS terminals don't send it by default.
   Bash hasn't ended 3 seconds after the hang-up, SIGTERM, then SIGKILL
   after 2 more.
 - **A closed terminal (SIGHUP) or a kill (SIGTERM):** the same, without
-  asking and without writing to the terminal; unsaved changes are
-  written to `talk.sh.unsaved` beside the script.
+  asking and without writing to the terminal; unsaved changes, the line
+  being edited included, are written to `talk.sh.unsaved` beside the
+  script. A thread of its own waits for these signals (blocked in every
+  other thread) and ends from there, whatever teleprompt was doing; the
+  exit hooks then run each in a new `bash --noprofile --norc` in the last
+  working directory, their output discarded (they are self-contained,
+  S4); exit status 128 + the signal's number. An end of file at the
+  prompt (the terminal gone) is taken as SIGHUP.
 - **At start,** if `talk.sh.unsaved` exists, a message says so (with its
   date), and that it can be compared and deleted; it is never loaded or
   merged silently.

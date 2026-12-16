@@ -12,6 +12,7 @@ pub mod editor;
 pub mod emergency;
 pub mod lexer;
 pub mod relay;
+pub mod rescue;
 pub mod save;
 pub mod script;
 pub mod session;

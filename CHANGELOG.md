@@ -33,5 +33,10 @@ SPDX-License-Identifier: MIT
   comments shown in blue; `(end)` after the last command; Ctrl-S saves
   (atomically, asking if the file changed on disk); Ctrl-D quits, asking;
   the exit hooks run; a session ended by a command can be restarted.
+- A closed terminal or a kill (SIGHUP, SIGTERM) and a panic end cleanly:
+  unsaved changes, the line being edited included, go to
+  `talk.sh.unsaved` beside the script (reported at the next start, never
+  loaded), the terminal is restored, the session ended; the exit hooks
+  run on a signal. Ctrl-Z at the prompt suspends teleprompt alone.
 - Releases: from a tag, uploaded to crates.io after the nixpkgs recipe
   builds and the maintainer approves (`docs/releasing.md`).

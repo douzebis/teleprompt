@@ -56,6 +56,7 @@ the spec as a deliverable on a par with the code.
 | `docs/specs/0001-teleprompt.md` | the specification, **draft**, decisions D1–D10 approved; the session's driver (S4) and the editor (D2) settled by experiment |
 | `docs/specs/0002-releases.md`, `docs/releasing.md` | the release process, as prototools': tag, the nixpkgs gate, approval, trusted publishing; **implemented** but for the first release |
 | `instructions.md` | the standing rules: specs, commits, lints, REUSE, builds |
+| `src/rescue.rs` | ending without the presenter (S7): SIGHUP/SIGTERM on a thread of their own, the `.unsaved` file, the panic hook |
 | `src/editor.rs`, `src/app.rs`, `src/save.rs` | the prompt and its keys (S3, S6, D2: rustyline pinned, the one-entry history swap), presenting a deck, saving, quitting (S7) |
 | `src/relay.rs` | running a command (S5): raw terminal, byte relay, mirroring, SIGWINCH, the handover with typeahead, mode resets, partial line, outcome line, the emergency stop's trigger and question |
 | `src/session.rs` | the Bash session (S4): pseudo-terminal, step and report pipes, RC, handshake, the contract; `probe` for `--version` |
@@ -121,8 +122,9 @@ On `main`, committed at the maintainer's word, pushed to
    `tests/app.rs`: the binary in a pseudo-terminal, its screen read back
    by `vt100`). teleprompt presents a deck end to end. Not yet: Ctrl-R,
    Ctrl-X g, Ctrl-X r (S3); the off-screen lines of a tall command (S6);
-   S7's signals (SIGHUP, SIGTERM, the `.unsaved` file, a panic); the
-   splash (S8); terminals and `--doctor` (S9); `--check` and
+   syntax coloring (D11, agreed 2026-12-16: the lexer's spans, the 16
+   ANSI colors, bold as run, line-ending backslashes dim, `--color`,
+   NO_COLOR); the splash (S8); terminals and `--doctor` (S9); `--check` and
    `--rehearse` (S10); S11's edge cases; the README and the demo
    (S13). Left for them: S2's comment coloring (S6), its `\ `
    warning (S10); S4's init file and exit hooks run at quit (S7),

@@ -55,6 +55,11 @@ fn rig_with(rows: u16, cols: u16, tweak: impl FnOnce(&mut libc::termios)) -> Rig
     assert_eq!(rc, 0, "openpty");
     // SAFETY: openpty just created both; each is owned once.
     let (screen, slave) = unsafe { (OwnedFd::from_raw_fd(master), OwnedFd::from_raw_fd(slave)) };
+    // Not inherited by the session's processes.
+    for fd in [screen.as_raw_fd(), slave.as_raw_fd()] {
+        // SAFETY: plain fcntl on valid descriptors.
+        unsafe { libc::fcntl(fd, libc::F_SETFD, libc::FD_CLOEXEC) };
+    }
     // SAFETY: plain termios calls on a valid descriptor.
     unsafe {
         let mut t: libc::termios = std::mem::zeroed();
