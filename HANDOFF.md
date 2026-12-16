@@ -56,6 +56,7 @@ the spec as a deliverable on a par with the code.
 | `docs/specs/0001-teleprompt.md` | the specification, **draft**, decisions D1–D10 approved; the session's driver (S4) and the editor (D2) settled by experiment |
 | `docs/specs/0002-releases.md`, `docs/releasing.md` | the release process, as prototools': tag, the nixpkgs gate, approval, trusted publishing; **implemented** but for the first release |
 | `instructions.md` | the standing rules: specs, commits, lints, REUSE, builds |
+| `src/script.rs`, `src/lexer.rs` | the script (S2): commands, blocks, continuation as Bash reads it, load errors, saving with the shortest safe fence, siblings |
 | `src/main.rs`, `src/cli.rs` | the command line (S1): options, `--help`, `--version`, completion (`TELEPROMPT_COMPLETE`), the man page (`TELEPROMPT_GEN_MAN`); presenting a script answers "not implemented", exit 1 |
 | `src/lib.rs`, `src/emergency.rs` | the emergency stop's process handling (S5, D10): trigger, foreground group, the step's process groups, the stop |
 | `tests/emergency.rs` | its tests, on real sessions and process groups |
@@ -106,9 +107,11 @@ On `main`, committed at the maintainer's word, pushed to
    (`docs/releasing.md`, setup).
 5. **The implementation,** spec 0001 S1–S11, test by test (S12): the
    end-to-end tests through a pseudo-terminal are what proves the
-   display and the session behave. Done: S1's parser. Next: S2 (the
-   script), S4 (the session), S5 (the relay), S3 and S6 (the editor),
-   then the rest.
+   display and the session behave. Done: S1's parser; S2's loading and
+   saving (`src/script.rs`; its continuation rule in `src/lexer.rs`,
+   tested against Bash 5.1 and 5.3 in `tests/continuation.rs`). Next: S4
+   (the session), S5 (the relay), S3 and S6 (the editor), then the rest;
+   S2's comment coloring comes with S6, its `\ ` warning with S10.
 6. **The README and the demo** (S13): `demo/readme.tape` for VHS,
    `nix-build -A readme-gif`, a still screenshot from kitty for the
    image splash, a sample deck in `demo/`.

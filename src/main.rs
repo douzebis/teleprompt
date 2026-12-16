@@ -5,13 +5,14 @@
 //! teleprompt: a scripted demo shell (docs/specs/0001-teleprompt.md).
 //!
 //! The command line is parsed (S1): `--help`, `--version`, the completion
-//! script and the man page work; presenting, checking and rehearsing a
-//! script are not implemented yet.
+//! script and the man page work; the script is loaded (S2), its errors
+//! reported; presenting, checking and rehearsing it are not implemented
+//! yet.
 
 use std::path::Path;
 use std::process::ExitCode;
 
-use teleprompt::cli;
+use teleprompt::{cli, script};
 
 fn main() -> ExitCode {
     cli::complete_if_requested();
@@ -24,7 +25,18 @@ fn main() -> ExitCode {
             }
         };
     }
-    let _cli = cli::parse();
+    let cli = cli::parse();
+    // S2: a script that can't be loaded stops teleprompt before anything
+    // runs, with its line.
+    if let Some(path) = &cli.script {
+        let loaded = std::fs::read(path)
+            .map_err(|e| e.to_string())
+            .and_then(|bytes| script::parse(&bytes).map_err(|e| e.to_string()));
+        if let Err(e) = loaded {
+            eprintln!("teleprompt: {}: {e}", path.display());
+            return ExitCode::FAILURE;
+        }
+    }
     eprintln!(
         "teleprompt {}: not implemented yet (docs/specs/0001-teleprompt.md)",
         env!("CARGO_PKG_VERSION")

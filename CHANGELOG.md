@@ -13,5 +13,8 @@ SPDX-License-Identifier: MIT
 - The command line: the options, `--help`, `--version`, shell completion
   (`TELEPROMPT_COMPLETE=bash|zsh|fish`) and the man page
   (`TELEPROMPT_GEN_MAN=DIR`). Presenting a script isn't implemented yet.
+- The script is loaded: one command per line, lines continued by `\` as
+  Bash continues them, `#{` … `#}` blocks; a broken file is reported with
+  its line, and nothing runs.
 - Releases: from a tag, uploaded to crates.io after the nixpkgs recipe
   builds and the maintainer approves (`docs/releasing.md`).

@@ -132,10 +132,16 @@ checks it, and `source talk.init; source talk.sh` runs it straight
 through. teleprompt splits it into commands (its steps) as follows.
 
 - **One command per line.**
-- **A line ending in `\`** (spaces after it allowed) continues on the
-  next, as in Bash: the command spans those lines.
+- **A line ending in `\`** continues on the next, as in Bash: the
+  command spans those lines. Bash's rule, exactly: an odd number of
+  backslashes ends the line (`\\` is a literal backslash), outside single
+  quotes and `$'…'` and outside a comment (`echo 'a\`, `# note \` don't
+  continue), and nothing after them (`\ ` escapes a space: the newline
+  ends the command, so `--check` warns about a `\` followed by spaces).
+  The lexer that decides it is tested against Bash itself, on generated
+  lines. A `\` on the file's last line ends the command there.
 - **A block:** the lines between a line `#{` and a line `#}` (each alone
-  on its line, spaces around allowed) are one command, whatever they
+  on its line, spaces and tabs around allowed) are one command, whatever they
   hold: here-documents, functions, loops, `if`, quoted strings over
   several lines. Both markers are Bash comments, so the file stays valid
   Bash.
@@ -163,19 +169,23 @@ through. teleprompt splits it into commands (its steps) as follows.
   1):** a block not closed, a closing fence with no block open, a file
   not in UTF-8, a NUL byte (no Bash string can hold one, so no step can
   carry it, S4), Windows line endings (CRLF; the message names
-  `dos2unix`). A file that is a valid Bash script but trips one of these
+  `dos2unix`), a UTF-8 byte-order mark (Bash would read it as part of the
+  first command; the message says how to remove it). A file that is a valid Bash script but trips one of these
   is never half-loaded.
 - **Siblings,** by the script's stem (`talk.sh` → `talk`): `talk.init`
   (sourced, S1), `talk.splash` or `talk.splash.EXT` (S8). Explicit
   options override; `--no-*` disables.
-- **The comment part of a command is shown in another color.** The
-  coloring comes from a lexer that knows quotes, escapes, `$'…'` and
+- **The comment part of a command is shown in another color** (built
+  with the display, S6). The coloring comes from a lexer that knows quotes, escapes, `$'…'` and
   here-document bodies; it is display only: a wrong color never changes
   what runs.
 - **Saving** (S7) writes the commands back: a one-line command as a
   line; a command whose lines all end in `\` but its last, as those
   lines; any other multi-line command as a block with the shortest safe
-  fence. Loading what was saved gives back the same commands (a
+  fence. A one-line command that would read back otherwise is saved as
+  a block too: one ending in a continuing `\`, one that is a fence
+  (`#{`, `#}}`), a first command starting with `#!`. Loading what was
+  saved gives back the same commands (a
   property tested on generated scripts, S12).
 
 ### S3. The keys
