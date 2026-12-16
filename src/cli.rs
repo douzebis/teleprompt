@@ -77,13 +77,15 @@ pub fn parse() -> Cli {
 #[command(
     name = "teleprompt",
     version,
+    // Ours instead (S4): teleprompt's version, then the Bash it would run.
+    disable_version_flag = true,
     about = "A scripted demo shell: step through your commands, edit them on the fly, run them for real"
 )]
 pub struct Cli {
     /// The script (deck) to present.
     #[arg(
         value_name = "SCRIPT",
-        required_unless_present = "doctor",
+        required_unless_present_any = ["doctor", "version"],
         conflicts_with = "doctor",
         value_hint = clap::ValueHint::FilePath
     )]
@@ -155,6 +157,10 @@ pub struct Mode {
     /// Report what this terminal supports.
     #[arg(long)]
     pub doctor: bool,
+
+    /// Print the version, and the Bash teleprompt would run.
+    #[arg(short = 'V', long, exclusive = true)]
+    pub version: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
@@ -177,6 +183,38 @@ pub fn complete_if_requested() {
 /// `TELEPROMPT_GEN_MAN=DIR`: the man page's value, if set.
 pub fn man_dir_requested() -> Option<OsString> {
     std::env::var_os("TELEPROMPT_GEN_MAN")
+}
+
+/// What `--version` prints (S4): teleprompt's version, then the Bash it
+/// would run, as Bash itself reports it, or why there is none.
+pub fn version_text() -> String {
+    use crate::session::{self, ProbeError};
+    let bash = session::Options::new().bash;
+    let line = match session::probe(&bash, session::HANDSHAKE_TIMEOUT) {
+        Ok((path, v)) => {
+            let note = if !v.supported() {
+                format!(
+                    ", too old: teleprompt needs {}.{} or later",
+                    session::OLDEST.0,
+                    session::OLDEST.1
+                )
+            } else if !v.tested() {
+                ", newer than teleprompt was tested with".to_string()
+            } else {
+                String::new()
+            };
+            format!(
+                "bash {}.{}.{} ({}){note}",
+                v.major,
+                v.minor,
+                v.patch,
+                path.display()
+            )
+        }
+        Err(ProbeError::NotFound) => format!("bash: {} not found", bash.to_string_lossy()),
+        Err(ProbeError::NotBash(path)) => format!("bash: {} is not Bash", path.display()),
+    };
+    format!("teleprompt {}\n{line}\n", env!("CARGO_PKG_VERSION"))
 }
 
 /// Writes `teleprompt.1` into `dir`: clap_mangen's sections, with
@@ -257,6 +295,14 @@ mod tests {
         assert!(parse(&["--splash", "a", "--splash-cmd", "b", "deck.sh"]).is_err());
         assert!(parse(&["--splash", "a", "--no-splash", "deck.sh"]).is_err());
         assert!(parse(&["--splash-cmd", "b", "--no-splash", "deck.sh"]).is_err());
+    }
+
+    #[test]
+    fn version_stands_alone() {
+        assert!(parse(&["--version"]).unwrap().mode.version);
+        assert!(parse(&["-V"]).unwrap().mode.version);
+        assert!(parse(&["--version", "deck.sh"]).is_err());
+        assert!(parse(&["--version", "--doctor"]).is_err());
     }
 
     #[test]

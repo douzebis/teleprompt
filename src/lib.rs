@@ -10,3 +10,4 @@ pub mod cli;
 pub mod emergency;
 pub mod lexer;
 pub mod script;
+pub mod session;

@@ -244,7 +244,12 @@ is not used, because macOS terminals don't send it by default.
   - newer than the newest Bash the tests ran against: it runs, with no
     warning on stage; `--doctor` and `--check` say it is untested;
   - `--version` and `--doctor` show the Bash found, its path and
-    version.
+    version. `--version` prints teleprompt's version first, then asks
+    Bash with a plain `bash -c` printing `BASH_VERSINFO` (5 seconds at
+    most), and adds `bash 5.3.9 (/usr/bin/bash)`, or that none was
+    found, or that it is too old; it always exits 0, so a package's
+    version check never depends on Bash. `--doctor` starts the session
+    itself and reports its handshake.
 - **Bash runs in a pseudo-terminal** that teleprompt creates, as the
   leader of its own session, with job control on; its standard input,
   output and error are the pseudo-terminal.
@@ -303,8 +308,8 @@ is not used, because macOS terminals don't send it by default.
     history`), empty prompts (`PS1`, `PS2`, `PS0`), and a
     `PROMPT_COMMAND` that reports, after every step, the step's number,
     its status and `$PWD`, NUL-terminated (no Bash string contains NUL)
-    on a second private pipe. Both pipes sit on high file descriptors,
-    out of the way of a deck's `exec 3>…`. After a step that ended
+    on a second private pipe, on a high file descriptor, out of the way
+    of a deck's `exec 3>…`. After a step that ended
     stopped (status 148), the report adds the session's stopped jobs:
     whether Bash has a live current job, and the numbers of the stopped
     jobs. Bash prints job numbers only as the `[N]` heading a `jobs`
@@ -322,23 +327,43 @@ is not used, because macOS terminals don't send it by default.
     each). In the bug state the resumed job's first Ctrl-C was lost
     every time (the job is still a copy of Bash with its handlers,
     item 7's first bug); the second ended it.
-  - **A step is one input line:** its number, the restoration of the
-    previous status (a function returning it, for item 3), and the
-    step's text as a `$'…'` string with every byte escaped (`\xHH`),
-    run as `eval -- … </dev/tty`. Whatever the step holds (newlines,
+  - **A step is one input line:** `__tp_begin N I` (its number and
+    index, a "began" message, the previous status restored for item 3),
+    then the step's text as a `$'…'` string with every special byte
+    escaped (`\xHH`), run as `eval -- … </dev/tty`. Whatever the step holds (newlines,
     quotes, a here-document), the line has none of Bash's special
     characters, so Bash reads exactly one line; `eval` runs the text at
     the top level (item 1); `</dev/tty` gives the step the terminal as
     standard input, not the pipe (item 2).
-  - **A step thrown away before it started.** A Ctrl-C that reaches Bash
-    after it read a step's line but before the line began makes Bash
-    discard the line; its next report carries the previous step's
-    number. On such a stale report, teleprompt sends a sync line with a
-    fresh number; Bash reads its input in order, so if the sync's report
-    arrives without the step's, the step never ran. teleprompt then
-    shows it as interrupted before it started (`[interrupted]`) and
-    moves on, as after any interrupted step. It is not run again and no
-    key is re-sent: the presenter pressed Ctrl-C to stop it.
+  - **A Ctrl-C never reaches Bash while it reads a line.** A SIGINT that
+    does cuts the line: Bash drops the bytes read so far and runs the
+    rest as a command line (seen on 5.1, 2026-12-16: the step's text ran
+    without its number, `tests/session.rs`). A cut could run a fragment
+    of a step, or leave a quote open that swallows the next lines. Two
+    rules close it:
+    - **keys are held until the step began:** `__tp_begin`, the line's
+      first statement, reports "began", and Bash reads a whole line
+      before running any of it; teleprompt writes the keys typed until
+      then (all of them, in order) right after. A Ctrl-C typed with Enter
+      then interrupts the step (130), never its line;
+    - **between steps Bash ignores SIGINT:** the report sets `trap ''
+      INT`, and `__tp_begin` gives back the deck's own SIGINT trap, or
+      Bash's default. On Linux a key becomes a signal asynchronously, so a
+      Ctrl-C meant for a step that just ended can arrive while Bash reads
+      the next line; it is then ignored.
+
+    Checked by `a_ctrl_c_typed_with_enter_never_cuts_the_line`: 200
+    steps each sent with a Ctrl-C right after, every step reporting
+    either interrupted (130) or completed with its output, on 5.1 and
+    5.3, 10 runs each.
+  - **A step thrown away before it started**, should one still be: its
+    report would carry the previous step's number. On such a stale
+    report teleprompt sends a sync line with a fresh number; Bash reads
+    its input in order, so if the sync's report arrives without the
+    step's, the step never ran. teleprompt then shows it as interrupted
+    before it started (`[interrupted]`) and moves on, as after any
+    interrupted step; it is not run again and no key is re-sent. A
+    sync's report arriving after its step reported is dropped.
   - **Rejected:** a non-interactive Bash looping on `read` and `eval`
     (a Ctrl-C kills the session, `break` ends it); an interactive Bash
     whose `PROMPT_COMMAND` runs a loop that reads and runs the steps
@@ -350,10 +375,11 @@ is not used, because macOS terminals don't send it by default.
 - **Liveness:** the session is known to have ended when `waitpid`
   reports Bash's exit, never by an end of file on a pipe (a background
   job may hold the pipe open).
-- **The environment of the session:** `TELEPROMPT=1`,
-  `TELEPROMPT_SCRIPT` (the script's absolute path), and before each
-  command `TELEPROMPT_INDEX` and `TELEPROMPT_COUNT`, so that an init file
-  can adapt.
+- **The environment of the session**, exported: `TELEPROMPT=1`,
+  `TELEPROMPT_SCRIPT` (the script's absolute path), `TELEPROMPT_COUNT`
+  (the number of commands) and `TELEPROMPT_INDEX` (the command's number,
+  1-based, set by each step; 0 while the init file runs), so that an
+  init file and the commands can adapt.
 - **Exit hooks:** the session offers `teleprompt_at_exit COMMAND`. The
   string is sent to teleprompt when registered (so write
   `teleprompt_at_exit "kill $pid"`: expanded then, self-contained).

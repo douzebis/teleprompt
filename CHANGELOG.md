@@ -16,5 +16,9 @@ SPDX-License-Identifier: MIT
 - The script is loaded: one command per line, lines continued by `\` as
   Bash continues them, `#{` … `#}` blocks; a broken file is reported with
   its line, and nothing runs.
+- The Bash session: one interactive Bash in a pseudo-terminal, steps sent
+  one line each, a report after each (status, directory, stopped jobs),
+  Bash 5.1 or later required and checked by its own report. `--version`
+  also names the Bash teleprompt would run.
 - Releases: from a tag, uploaded to crates.io after the nixpkgs recipe
   builds and the maintainer approves (`docs/releasing.md`).

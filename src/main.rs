@@ -26,6 +26,10 @@ fn main() -> ExitCode {
         };
     }
     let cli = cli::parse();
+    if cli.mode.version {
+        print!("{}", cli::version_text());
+        return ExitCode::SUCCESS;
+    }
     // S2: a script that can't be loaded stops teleprompt before anything
     // runs, with its line.
     if let Some(path) = &cli.script {
