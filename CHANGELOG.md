@@ -38,5 +38,9 @@ SPDX-License-Identifier: MIT
   `talk.sh.unsaved` beside the script (reported at the next start, never
   loaded), the terminal is restored, the session ended; the exit hooks
   run on a signal. Ctrl-Z at the prompt suspends teleprompt alone.
+- Commands are shown with syntax coloring: comments, strings, expansions,
+  keywords, command names, operators, and dim line-ending backslashes; in
+  the terminal's own 16 colors; bold as run. `--color auto|always|never`;
+  `NO_COLOR` and `TERM=dumb` are respected.
 - Releases: from a tag, uploaded to crates.io after the nixpkgs recipe
   builds and the maintainer approves (`docs/releasing.md`).

@@ -120,11 +120,10 @@ On `main`, committed at the maintainer's word, pushed to
    a pseudo-terminal pair plays the presenter's terminal); the editor
    and the program (`src/editor.rs`, `src/app.rs`, `src/save.rs`;
    `tests/app.rs`: the binary in a pseudo-terminal, its screen read back
-   by `vt100`). teleprompt presents a deck end to end. Not yet: Ctrl-R,
+   by `vt100`). teleprompt presents a deck end to end, in syntax
+   colors (D11, `lexer::kinds`). Not yet: Ctrl-R,
    Ctrl-X g, Ctrl-X r (S3); the off-screen lines of a tall command (S6);
-   syntax coloring (D11, agreed 2026-12-16: the lexer's spans, the 16
-   ANSI colors, bold as run, line-ending backslashes dim, `--color`,
-   NO_COLOR); the splash (S8); terminals and `--doctor` (S9); `--check` and
+   the splash (S8); terminals and `--doctor` (S9); `--check` and
    `--rehearse` (S10); S11's edge cases; the README and the demo
    (S13). Left for them: S2's comment coloring (S6), its `\ `
    warning (S10); S4's init file and exit hooks run at quit (S7),

@@ -22,9 +22,21 @@ use crate::session::{self, Event, Outcome, Session};
 /// before SIGKILL.
 const END_GRACE: (Duration, Duration) = (Duration::from_secs(3), Duration::from_secs(2));
 
+/// Whether to color (D11), decided once at start.
+static COLOR: AtomicBool = AtomicBool::new(true);
+
+/// `text` dimmed, unless without colors (S6, D11).
+fn dim(text: &str) -> String {
+    if COLOR.load(Ordering::Relaxed) {
+        format!("\x1b[2m{text}\x1b[0m")
+    } else {
+        text.to_string()
+    }
+}
+
 /// A dimmed line of teleprompt's own, outside a read (S6).
 fn note(text: &str) {
-    eprintln!("\x1b[2m{text}\x1b[0m");
+    eprintln!("{}", dim(text));
 }
 
 /// Asks a one-key question on the terminal: the first key among `keys`
@@ -39,7 +51,7 @@ fn ask(
 ) -> char {
     use std::io::Write;
     let mut out = std::io::stdout();
-    let _ = write!(out, "\x1b[2m{question}\x1b[0m ");
+    let _ = write!(out, "{} ", dim(question));
     let _ = out.flush();
     let answer = (|| -> std::io::Result<char> {
         term.raw()?;
@@ -236,8 +248,16 @@ fn read(
 
 /// Presents the script; the program's exit status.
 pub fn run(cli: &Cli, path: &Path, script: Script) -> ExitCode {
+    let color = cli.color.resolve(
+        std::env::var_os("NO_COLOR").as_deref(),
+        std::env::var_os("TERM").as_deref(),
+    );
+    COLOR.store(color, Ordering::Relaxed);
     let mut term = match Terminal::new(0, 1) {
-        Ok(term) => term,
+        Ok(mut term) => {
+            term.color = color;
+            term
+        }
         Err(_) => {
             eprintln!("teleprompt: needs a terminal (standard input and output)");
             return ExitCode::FAILURE;
@@ -309,7 +329,7 @@ pub fn run(cli: &Cli, path: &Path, script: Script) -> ExitCode {
             .unwrap_or_default(),
         status: session.last().map_or(0, |r| r.status),
     };
-    let mut editor = match Editor::new(deck, template, info(&session, &app.name)) {
+    let mut editor = match Editor::new(deck, template, info(&session, &app.name), color) {
         Ok(e) => e,
         Err(e) => {
             eprintln!("teleprompt: {e}");

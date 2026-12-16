@@ -136,6 +136,36 @@ pub struct Cli {
     /// How to show images, instead of probing the terminal.
     #[arg(long, value_enum, value_name = "KIND", env = "TELEPROMPT_GRAPHICS")]
     pub graphics: Option<Graphics>,
+
+    // D11.
+    /// Colors: auto (unless NO_COLOR is set or TERM is dumb), always, never.
+    #[arg(long, value_enum, value_name = "WHEN", default_value = "auto")]
+    pub color: ColorChoice,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+pub enum ColorChoice {
+    Auto,
+    Always,
+    Never,
+}
+
+impl ColorChoice {
+    /// Whether to color (D11): `auto` colors unless `NO_COLOR` is set to
+    /// anything but empty, or `TERM` is `dumb`.
+    pub fn resolve(
+        self,
+        no_color: Option<&std::ffi::OsStr>,
+        term: Option<&std::ffi::OsStr>,
+    ) -> bool {
+        match self {
+            ColorChoice::Always => true,
+            ColorChoice::Never => false,
+            ColorChoice::Auto => {
+                no_color.is_none_or(|v| v.is_empty()) && term.is_none_or(|t| t != "dumb")
+            }
+        }
+    }
 }
 
 /// What teleprompt does: present the script (none of these), or one of
@@ -303,6 +333,22 @@ mod tests {
         assert!(parse(&["-V"]).unwrap().mode.version);
         assert!(parse(&["--version", "deck.sh"]).is_err());
         assert!(parse(&["--version", "--doctor"]).is_err());
+    }
+
+    #[test]
+    fn color_follows_no_color_and_dumb_terminals() {
+        use std::ffi::OsStr;
+        let xterm = Some(OsStr::new("xterm"));
+        assert!(ColorChoice::Auto.resolve(None, xterm));
+        assert!(ColorChoice::Auto.resolve(Some(OsStr::new("")), xterm));
+        assert!(!ColorChoice::Auto.resolve(Some(OsStr::new("1")), xterm));
+        assert!(!ColorChoice::Auto.resolve(None, Some(OsStr::new("dumb"))));
+        assert!(ColorChoice::Always.resolve(Some(OsStr::new("1")), xterm));
+        assert!(!ColorChoice::Never.resolve(None, xterm));
+        assert_eq!(
+            parse(&["--color", "never", "deck.sh"]).unwrap().color,
+            ColorChoice::Never
+        );
     }
 
     #[test]

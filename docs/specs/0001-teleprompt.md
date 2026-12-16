@@ -115,6 +115,8 @@ nixpkgs, with a README and a demo that make it easy to adopt.
 - `--prompt TEMPLATE`: the prompt (S6).
 - `--graphics kitty|iterm|sixel|blocks|none`: overrides the terminal
   probe (S9); also `TELEPROMPT_GRAPHICS`.
+- `--color auto|always|never` (D11): `auto`, the default, colors unless
+  `NO_COLOR` is set to anything but empty or `TERM` is `dumb`.
 - `--check`, `--rehearse`, `--timeout`: S10. `--doctor`: S9.
 - `--help`, `--version`; completions and a man page generated from the
   parser (clap, clap_complete, clap_mangen), printed or written when
@@ -178,10 +180,12 @@ through. teleprompt splits it into commands (its steps) as follows.
 - **Siblings,** by the script's stem (`talk.sh` → `talk`): `talk.init`
   (sourced, S1), `talk.splash` or `talk.splash.EXT` (S8). Explicit
   options override; `--no-*` disables.
-- **The comment part of a command is shown in another color** (built
-  with the display, S6). The coloring comes from a lexer that knows quotes, escapes, `$'…'` and
-  here-document bodies; it is display only: a wrong color never changes
-  what runs.
+- **Commands are shown with syntax coloring** (D11): comments,
+  strings, expansions, keywords, command names, operators, and the
+  backslashes that continue a line, drawn dim. The coloring comes from
+  the lexer that decides continuations, which knows quotes, escapes,
+  `$'…'` and here-document bodies; it is display only: a wrong color
+  never changes what runs.
 - **Saving** (S7) writes the commands back: a one-line command as a
   line; a command whose lines all end in `\` but its last, as those
   lines; any other multi-line command as a block with the shortest safe
@@ -399,9 +403,9 @@ is not used, because macOS terminals don't send it by default.
 
 ### S5. Running a command
 
-- Before it runs, the command is **redrawn as run**: the prompt, the
-  command in bold white, its comment part (S2) in bold blue, all its
-  lines, so that a recording shows exactly what ran.
+- Before it runs, the command is **redrawn as run**: the prompt, then
+  the command in its syntax colors (D11), bold, all its lines, so that a
+  recording shows exactly what ran.
 - **While it runs, teleprompt relays** between the real terminal and the
   pseudo-terminal, byte for byte, both ways. It never interprets the
   output (it is not a terminal emulator), so escape sequences, the
@@ -912,6 +916,33 @@ The README decides whether people try it. In this order:
     whatever its version.
 
   Approved by the maintainer 2026-12-15.
+- **D11. Syntax coloring from teleprompt's own lexer** (S2, S5, S6), the
+  one that decides continuations, extended to classify what it reads:
+  - **what is colored:** comments (blue), strings and here-document
+    bodies (green), expansions (`$x`, `${…}`, the delimiters of `$(…)`
+    and `$((…))`, backquotes; cyan), keywords in command position (`if`,
+    `then`, `for`, `do`, `done`, `case`, `function`, …; magenta), command
+    names (the first word of each simple command, after any
+    assignments; bold), operators and redirections (`|`, `&&`, `;`, `>`,
+    `<<`, …; yellow), and the backslash that ends a continued line (dim
+    gray, so that a column of them doesn't read as a bar);
+  - **what isn't:** whether a command exists, or is a builtin: that
+    would take looking it up on `PATH` while typing, slower, and wrong
+    when the session's `PATH` differs from teleprompt's;
+  - **colors:** the 16 standard ones only, never fixed RGB, so that they
+    follow the terminal's theme, light or dark;
+  - **as run** (S5): the same colors, bold;
+  - **text being typed** (an unclosed quote) is colored as the lexer
+    reads it so far: the rest as a string, as in editors;
+  - **opting out:** `--color never`, `NO_COLOR`, `TERM=dumb`: no color
+    anywhere (syntax, prompt, messages, outcome lines);
+  - **rather than** tree-sitter-bash (a C grammar and toolchain) or
+    syntect (large, slower to start), neither needed at a command's
+    size; and rather than a regular-expression highlighter, which gets
+    wrong what Bash's reading rules decide (`x=#a`, `${#x}`, here-document
+    bodies).
+
+  Approved by the maintainer 2026-12-16.
 
 ## Test plan
 

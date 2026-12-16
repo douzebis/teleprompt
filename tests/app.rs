@@ -39,6 +39,23 @@ impl Screen {
         Screen::spawn(name, deck, &argv)
     }
 
+    /// As `launch`, with extra environment variables.
+    fn launch_env(name: &str, deck: &str, env: &[(&str, &str)]) -> Screen {
+        let dir =
+            std::env::temp_dir().join(format!("teleprompt-app-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let argv = [
+            env!("CARGO_BIN_EXE_teleprompt").to_string(),
+            "deck.sh".into(),
+        ];
+        let vars: Vec<(String, String)> = env
+            .iter()
+            .map(|(k, v)| (k.to_string(), v.to_string()))
+            .collect();
+        Screen::spawn_with(dir, deck, &argv, &vars)
+    }
+
     /// An interactive Bash with job control in the terminal, as a
     /// presenter's shell, `teleprompt deck.sh` typed at its prompt.
     fn launch_in_shell(name: &str, deck: &str) -> Screen {
@@ -72,6 +89,10 @@ impl Screen {
     }
 
     fn spawn_in(dir: PathBuf, deck: &str, argv: &[String]) -> Screen {
+        Screen::spawn_with(dir, deck, argv, &[])
+    }
+
+    fn spawn_with(dir: PathBuf, deck: &str, argv: &[String], env: &[(String, String)]) -> Screen {
         std::fs::write(dir.join("deck.sh"), deck).unwrap();
         let (mut master, mut slave) = (0, 0);
         let mut ws = libc::winsize {
@@ -108,6 +129,8 @@ impl Screen {
             .env("HOME", &dir)
             .env("TERM", "xterm-256color")
             .env("LC_ALL", "C.UTF-8")
+            .env_remove("NO_COLOR")
+            .envs(env.iter().map(|(k, v)| (k, v)))
             .stdin(Stdio::from(slave.try_clone().unwrap()))
             .stdout(Stdio::from(slave.try_clone().unwrap()))
             .stderr(Stdio::from(slave));
@@ -548,4 +571,90 @@ fn ctrl_z_at_the_prompt_suspends_teleprompt_and_fg_resumes_it() {
     s.wait_cursor_row("[deck:~ (1/1)]$ echo one");
     s.keys(ENTER);
     s.wait_row("one");
+}
+
+impl Screen {
+    /// The color, boldness and dimness of the first cell showing `text`.
+    fn style_of(&self, text: &str) -> (vt100::Color, bool, bool) {
+        let rows = self.rows();
+        let (row, col) = rows
+            .iter()
+            .enumerate()
+            .find_map(|(r, line)| {
+                line.find(text)
+                    .map(|byte| (r, line[..byte].chars().count()))
+            })
+            .unwrap_or_else(|| panic!("{text:?} not on screen:\n{}", self.text()));
+        let parser = self.parser.lock().unwrap();
+        let cell = parser.screen().cell(row as u16, col as u16).unwrap();
+        (cell.fgcolor(), cell.bold(), cell.dim())
+    }
+}
+
+const COLOR_DECK: &str = "echo 'hi' # note\nprintf '%s\\n' \\\n  one\n";
+
+#[test]
+fn commands_are_shown_in_syntax_colors() {
+    use vt100::Color::{Default, Idx};
+    let s = Screen::launch("colors", COLOR_DECK, &[]);
+    s.wait_cursor_row("[deck:~ (1/2)]$ echo 'hi' # note");
+    assert_eq!(
+        s.style_of("echo"),
+        (Default, true, false),
+        "the command name, bold"
+    );
+    assert_eq!(
+        s.style_of("'hi'"),
+        (Idx(2), false, false),
+        "a string, green"
+    );
+    assert_eq!(
+        s.style_of("# note"),
+        (Idx(4), false, false),
+        "a comment, blue"
+    );
+    assert_eq!(
+        s.style_of("[deck"),
+        (Idx(8), false, false),
+        "the prompt, gray"
+    );
+    // As run: the same colors, bold.
+    s.keys(ENTER);
+    s.wait_row("hi");
+    assert_eq!(s.style_of("'hi'"), (Idx(2), true, false));
+    assert_eq!(s.style_of("# note"), (Idx(4), true, false));
+    // A line-ending backslash: dim gray.
+    s.wait_text("printf '%s\\n' \\");
+    let row = s
+        .rows()
+        .iter()
+        .position(|r| r.ends_with("printf '%s\\n' \\"))
+        .unwrap();
+    let col = s.rows()[row].chars().count() - 1;
+    let parser = s.parser.lock().unwrap();
+    let cell = parser.screen().cell(row as u16, col as u16).unwrap();
+    assert_eq!((cell.fgcolor(), cell.dim()), (Idx(8), true));
+}
+
+#[test]
+fn color_never_and_no_color_turn_colors_off() {
+    use vt100::Color::Default;
+    for (name, args, no_color) in [
+        ("never", &["--color", "never"][..], false),
+        ("nocolor", &[][..], true),
+    ] {
+        let s = if no_color {
+            Screen::launch_env(name, COLOR_DECK, &[("NO_COLOR", "1")])
+        } else {
+            Screen::launch(name, COLOR_DECK, args)
+        };
+        s.wait_cursor_row("[deck:~ (1/2)]$ echo 'hi' # note");
+        for piece in ["[deck", "echo", "'hi'", "# note"] {
+            assert_eq!(
+                s.style_of(piece),
+                (Default, false, false),
+                "{name}: {piece}"
+            );
+        }
+    }
 }

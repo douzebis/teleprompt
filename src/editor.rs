@@ -297,6 +297,8 @@ type Printer = Arc<Mutex<Box<dyn ExternalPrinter + Send>>>;
 struct TeleHelper {
     state: Shared,
     files: FilenameCompleter,
+    /// D11: colors at all.
+    color: bool,
 }
 
 impl Helper for TeleHelper {}
@@ -317,20 +319,43 @@ impl Completer for TeleHelper {
     }
 }
 
-/// A command drawn with its comment parts in `comment` and the rest in
-/// `code` (S2, S5).
-fn styled(line: &str, code: &str, comment: &str) -> String {
-    let mut out = String::with_capacity(line.len() + 32);
-    let mut at = 0;
-    for range in lexer::comments(line) {
-        out.push_str(code);
-        out.push_str(&line[at..range.start]);
-        out.push_str(comment);
-        out.push_str(&line[range.clone()]);
-        at = range.end;
+/// The SGR parameters of a kind (D11): the 16 standard colors, bold as
+/// run; a line-ending backslash stays dim either way.
+fn sgr(kind: lexer::Kind, as_run: bool) -> &'static str {
+    use lexer::Kind::*;
+    match (kind, as_run) {
+        (Continuation, _) => "2;90",
+        (Plain, false) => "",
+        (Plain, true) => "1",
+        (Comment, false) => "34",
+        (Comment, true) => "1;34",
+        (String, false) => "32",
+        (String, true) => "1;32",
+        (Expansion, false) => "36",
+        (Expansion, true) => "1;36",
+        (Keyword, false) => "35",
+        (Keyword, true) => "1;35",
+        (Command, _) => "1",
+        (Operator, false) => "33",
+        (Operator, true) => "1;33",
     }
-    out.push_str(code);
-    out.push_str(&line[at..]);
+}
+
+/// A command in its syntax colors (D11), bold if `as_run` (S5). Only
+/// escape sequences are added: the text, and so its width, is unchanged.
+pub fn paint(line: &str, as_run: bool) -> String {
+    let mut out = String::with_capacity(line.len() * 2);
+    for (range, kind) in lexer::kinds(line) {
+        let code = sgr(kind, as_run);
+        if code.is_empty() {
+            out.push_str("\x1b[0m");
+        } else {
+            out.push_str("\x1b[0;");
+            out.push_str(code);
+            out.push('m');
+        }
+        out.push_str(&line[range]);
+    }
     out.push_str("\x1b[0m");
     out
 }
@@ -342,13 +367,10 @@ impl Highlighter for TeleHelper {
             st.current = Some(line.to_string());
             st.accepted
         };
-        if accepted {
-            // As run (S5): bold white, the comment part bold blue.
-            Cow::Owned(styled(line, "\x1b[0;1;37m", "\x1b[0;1;34m"))
-        } else if lexer::comments(line).is_empty() {
+        if !self.color {
             Cow::Borrowed(line)
         } else {
-            Cow::Owned(styled(line, "\x1b[0m", "\x1b[0;34m"))
+            Cow::Owned(paint(line, accepted))
         }
     }
 
@@ -361,8 +383,9 @@ impl Highlighter for TeleHelper {
         if st.deck.at_end() {
             return Cow::Borrowed(prompt);
         }
-        let (styled, _) = render_prompt(&st.template, &st.info, st.deck.index, st.deck.slots.len());
-        Cow::Owned(styled)
+        let (styled, plain) =
+            render_prompt(&st.template, &st.info, st.deck.index, st.deck.slots.len());
+        Cow::Owned(if self.color { styled } else { plain })
     }
 
     fn highlight_char(&self, _line: &str, _pos: usize, _kind: CmdKind) -> bool {
@@ -460,6 +483,7 @@ struct Handler {
     key: Key,
     state: Shared,
     printer: Printer,
+    color: bool,
 }
 
 /// The keys, as F1 prints them (S3).
@@ -468,12 +492,14 @@ Enter run · Up/Down lines, then commands · Ctrl-P/Ctrl-N previous/next · PgUp
 F1/Ctrl-X h these keys · F2/Ctrl-X d duplicate · F3/Ctrl-X k delete · Ctrl-X u undo · Ctrl-X Enter line break
 Ctrl-C restore · Ctrl-S save · Ctrl-D quit · Tab file names · Ctrl-Z suspend";
 
-/// A message above the prompt, dimmed (S6).
-fn message(printer: &Printer, text: &str) {
-    let _ = printer
-        .lock()
-        .expect("printer")
-        .print(format!("\x1b[2m{text}\x1b[0m"));
+/// A message above the prompt, dimmed (S6), unless without colors (D11).
+fn message(printer: &Printer, text: &str, color: bool) {
+    let text = if color {
+        format!("\x1b[2m{text}\x1b[0m")
+    } else {
+        text.to_string()
+    };
+    let _ = printer.lock().expect("printer").print(text);
 }
 
 impl Handler {
@@ -563,7 +589,7 @@ impl ConditionalEventHandler for Handler {
             }
             Key::Help => {
                 drop(st);
-                message(&self.printer, HELP);
+                message(&self.printer, HELP, self.color);
                 Some(Cmd::Noop)
             }
             Key::Duplicate => {
@@ -588,7 +614,7 @@ impl ConditionalEventHandler for Handler {
                 let was_end = st.deck.at_end();
                 if !st.deck.undo(&current) {
                     drop(st);
-                    message(&self.printer, "nothing to undo");
+                    message(&self.printer, "nothing to undo", self.color);
                     return Some(Cmd::Noop);
                 }
                 if was_end != st.deck.at_end() {
@@ -601,7 +627,7 @@ impl ConditionalEventHandler for Handler {
                 if st.deck.at_end() {
                     return Some(if current.is_empty() {
                         drop(st);
-                        message(&self.printer, "Ctrl-D quits");
+                        message(&self.printer, "Ctrl-D quits", self.color);
                         Cmd::Noop
                     } else {
                         st.target = String::new();
@@ -612,7 +638,7 @@ impl ConditionalEventHandler for Handler {
                 let saved = st.deck.slots[i].saved.clone();
                 if saved == current {
                     drop(st);
-                    message(&self.printer, "Ctrl-D quits");
+                    message(&self.printer, "Ctrl-D quits", self.color);
                     return Some(Cmd::Noop);
                 }
                 st.deck.slots[i].text = saved;
@@ -658,10 +684,16 @@ pub struct Editor {
     rl: Rustyline<TeleHelper, OneEntry>,
     state: Shared,
     printer: Printer,
+    color: bool,
 }
 
 impl Editor {
-    pub fn new(deck: Deck, template: String, info: PromptInfo) -> rustyline::Result<Editor> {
+    pub fn new(
+        deck: Deck,
+        template: String,
+        info: PromptInfo,
+        color: bool,
+    ) -> rustyline::Result<Editor> {
         let state: Shared = Arc::new(Mutex::new(State {
             deck,
             target: String::new(),
@@ -679,9 +711,15 @@ impl Editor {
         rl.set_helper(Some(TeleHelper {
             state: state.clone(),
             files: FilenameCompleter::new(),
+            color,
         }));
         let printer: Printer = Arc::new(Mutex::new(Box::new(rl.create_external_printer()?)));
-        let mut editor = Editor { rl, state, printer };
+        let mut editor = Editor {
+            rl,
+            state,
+            printer,
+            color,
+        };
         editor.bind_keys();
         Ok(editor)
     }
@@ -717,6 +755,7 @@ impl Editor {
                     key,
                     state: self.state.clone(),
                     printer: self.printer.clone(),
+                    color: self.color,
                 })),
             );
         }
@@ -789,7 +828,13 @@ impl Editor {
                 st.template.as_str()
             };
             let (styled, plain) = render_prompt(template, &st.info, st.deck.index, count);
-            let prompt = if st.deck.at_end() { styled } else { plain };
+            // At (end), where no highlighting replaces it, the prompt goes as
+            // is; rustyline skips escape sequences when measuring it.
+            let prompt = if st.deck.at_end() && self.color {
+                styled
+            } else {
+                plain
+            };
             (prompt, prefill.unwrap_or(text))
         };
         let result = self.rl.readline_with_initial(&prompt, (&text, ""));
@@ -869,6 +914,48 @@ mod tests {
             ("lsabcd".into(), false, vec![])
         );
         assert_eq!(apply_typeahead("echo ", "é".as_bytes()).0, "echo é");
+    }
+
+    #[test]
+    fn painting_only_adds_escape_sequences() {
+        let strip = |s: &str| {
+            let mut out = String::new();
+            let mut chars = s.chars();
+            while let Some(c) = chars.next() {
+                if c == '\x1b' {
+                    for n in chars.by_ref() {
+                        if n == 'm' {
+                            break;
+                        }
+                    }
+                } else {
+                    out.push(c);
+                }
+            }
+            out
+        };
+        for line in [
+            "echo 'a' # b",
+            "for i in 1 2; do\n  ls \\\n -l\ndone",
+            "日本 $x",
+            "",
+            "cat <<E\n# x\nE",
+        ] {
+            assert_eq!(strip(&paint(line, false)), line);
+            assert_eq!(strip(&paint(line, true)), line);
+        }
+    }
+
+    #[test]
+    fn painting_uses_the_kinds_colors() {
+        assert_eq!(
+            paint("ls # c", false),
+            "\x1b[0;1mls\x1b[0m \x1b[0;34m# c\x1b[0m"
+        );
+        assert_eq!(
+            paint("ls \\", true),
+            "\x1b[0;1mls\x1b[0;1m \x1b[0;2;90m\\\x1b[0m"
+        );
     }
 
     #[test]

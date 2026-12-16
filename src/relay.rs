@@ -50,6 +50,8 @@ pub struct Terminal {
     raw: bool,
     /// `TERM=dumb`: no escape sequences (S5, S9).
     pub dumb: bool,
+    /// Colors in teleprompt's own lines (D11).
+    pub color: bool,
 }
 
 impl Terminal {
@@ -64,6 +66,7 @@ impl Terminal {
             saved,
             raw: false,
             dumb: std::env::var_os("TERM").is_some_and(|t| t == "dumb"),
+            color: true,
         })
     }
 
@@ -475,7 +478,7 @@ fn after_output(term: &mut Terminal, last_byte: u8) -> io::Result<()> {
 fn after(term: &mut Terminal, outcome: &Outcome, last_byte: u8) -> io::Result<()> {
     after_output(term, last_byte)?;
     if let Some(line) = outcome_line(outcome) {
-        let colored = if term.dumb {
+        let colored = if term.dumb || !term.color {
             format!("{line}\r\n")
         } else {
             // Red for a failure or an interruption, yellow for a stop.
