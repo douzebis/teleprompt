@@ -1,0 +1,857 @@
+// SPDX-FileCopyrightText: 2026 Frederic Ruget <fred@atlant.is> (GitHub: @douzebis)
+//
+// SPDX-License-Identifier: MIT
+
+//! The prompt and its keys (docs/specs/0001-teleprompt.md S3, S6; D2):
+//! the current command in `rustyline`, cursor at its end, the deck's other
+//! commands a key away.
+//!
+//! - The editor stays open while the presenter moves between commands, so
+//!   that `rustyline` erases and redraws; a read ends only to run, save,
+//!   quit, or cross `(end)` (whose prompt is another width).
+//! - A command is swapped in through a history of one entry, the command
+//!   to show (`Cmd::PreviousHistory`): `rustyline`'s history navigation
+//!   swaps cleanly, cursor at the end, kill ring untouched (D2). Undo stops
+//!   at the command as loaded.
+//! - The prompt keeps its width within a read (`rustyline` measures it
+//!   once): the index is padded.
+
+use std::borrow::Cow;
+use std::sync::{Arc, Mutex};
+
+use rustyline::completion::{Completer, FilenameCompleter, Pair};
+use rustyline::highlight::{CmdKind, Highlighter};
+use rustyline::hint::Hinter;
+use rustyline::history::{History, SearchDirection, SearchResult};
+use rustyline::validate::Validator;
+use rustyline::{
+    Cmd, ConditionalEventHandler, Config, Context, Editor as Rustyline, Event, EventContext,
+    EventHandler, ExternalPrinter, Helper, KeyCode, KeyEvent, Modifiers, RepeatCount,
+};
+
+use crate::lexer;
+
+/// One command of the deck: its text as edited, and as last loaded or
+/// saved (what Ctrl-C restores).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Slot {
+    pub text: String,
+    pub saved: String,
+}
+
+#[derive(Debug, Clone)]
+enum Undo {
+    Deleted { at: usize, slot: Slot },
+    Duplicated { at: usize },
+}
+
+/// The deck being presented: its commands, the current one (`len()` is
+/// `(end)`), what Ctrl-X u can undo.
+#[derive(Debug, Clone)]
+pub struct Deck {
+    pub slots: Vec<Slot>,
+    pub index: usize,
+    undo: Vec<Undo>,
+}
+
+impl Deck {
+    pub fn new(commands: Vec<String>) -> Deck {
+        Deck {
+            slots: commands
+                .into_iter()
+                .map(|text| Slot {
+                    saved: text.clone(),
+                    text,
+                })
+                .collect(),
+            index: 0,
+            undo: Vec::new(),
+        }
+    }
+
+    pub fn at_end(&self) -> bool {
+        self.index >= self.slots.len()
+    }
+
+    /// The commands as they now stand.
+    pub fn texts(&self) -> Vec<String> {
+        self.slots.iter().map(|s| s.text.clone()).collect()
+    }
+
+    /// After a save: what is saved is what Ctrl-C restores.
+    pub fn mark_saved(&mut self) {
+        for slot in &mut self.slots {
+            slot.saved = slot.text.clone();
+        }
+    }
+
+    fn duplicate(&mut self, current: &str) {
+        let i = self.index;
+        self.slots[i].text = current.to_string();
+        let copy = Slot {
+            text: current.to_string(),
+            saved: current.to_string(),
+        };
+        self.slots.insert(i + 1, copy);
+        self.undo.push(Undo::Duplicated { at: i + 1 });
+        self.index = i + 1;
+    }
+
+    fn delete(&mut self, current: &str) {
+        let i = self.index;
+        let mut slot = self.slots.remove(i);
+        slot.text = current.to_string();
+        self.undo.push(Undo::Deleted { at: i, slot });
+        self.index = i.min(self.slots.len());
+    }
+
+    /// Undoes the last delete or duplicate; false if there is none.
+    fn undo(&mut self, current: &str) -> bool {
+        if !self.at_end() {
+            self.slots[self.index].text = current.to_string();
+        }
+        match self.undo.pop() {
+            Some(Undo::Deleted { at, slot }) => {
+                self.slots.insert(at, slot);
+                self.index = at;
+                true
+            }
+            Some(Undo::Duplicated { at }) => {
+                self.slots.remove(at);
+                self.index = at.saturating_sub(1).min(self.slots.len());
+                true
+            }
+            None => false,
+        }
+    }
+}
+
+/// Whether a command sends nothing to Bash: blank, or comments only (S2:
+/// Enter moves past it, `$?` kept).
+pub fn is_inert(text: &str) -> bool {
+    let mut rest = text.to_string();
+    for range in lexer::comments(text).into_iter().rev() {
+        rest.replace_range(range, "");
+    }
+    rest.trim().is_empty()
+}
+
+/// What the prompt shows (S6).
+#[derive(Debug, Clone)]
+pub struct PromptInfo {
+    /// The script's stem.
+    pub name: String,
+    /// The working directory as Bash has it, `~` for the home.
+    pub cwd: String,
+    /// The last command's status.
+    pub status: i32,
+}
+
+/// The default prompt template (S6): `[talk:~/dir (3/42)]$ ` in gray.
+pub const DEFAULT_PROMPT: &str = "{gray}[{name}:{cwd} ({index}/{count})]$ {reset}";
+/// At `(end)`.
+const END_PROMPT: &str = "{gray}[{name}:{cwd} (end)]$ {reset}";
+
+const COLORS: &[(&str, &str)] = &[
+    ("reset", "\x1b[0m"),
+    ("bold", "\x1b[1m"),
+    ("dim", "\x1b[2m"),
+    ("gray", "\x1b[90m"),
+    ("red", "\x1b[31m"),
+    ("green", "\x1b[32m"),
+    ("yellow", "\x1b[33m"),
+    ("blue", "\x1b[34m"),
+    ("magenta", "\x1b[35m"),
+    ("cyan", "\x1b[36m"),
+    ("white", "\x1b[37m"),
+];
+
+/// Checks a `--prompt` template: every `{…}` a known placeholder.
+pub fn check_template(template: &str) -> Result<(), String> {
+    let mut rest = template;
+    while let Some(open) = rest.find('{') {
+        let after = &rest[open + 1..];
+        let close = after
+            .find('}')
+            .ok_or_else(|| format!("unclosed {{ in the prompt template: {template:?}"))?;
+        let name = &after[..close];
+        let known = ["name", "cwd", "index", "count", "status"].contains(&name)
+            || COLORS.iter().any(|(c, _)| *c == name);
+        if !known {
+            return Err(format!("unknown {{{name}}} in the prompt template"));
+        }
+        rest = &after[close + 1..];
+    }
+    Ok(())
+}
+
+/// The prompt, styled and plain (`rustyline` measures the plain one): the
+/// index padded to the count's width, so moving keeps the width.
+pub fn render_prompt(
+    template: &str,
+    info: &PromptInfo,
+    index: usize,
+    count: usize,
+) -> (String, String) {
+    let width = count.to_string().len();
+    let values = [
+        ("name", info.name.clone()),
+        ("cwd", info.cwd.clone()),
+        ("index", format!("{:>width$}", index + 1)),
+        ("count", count.to_string()),
+        ("status", info.status.to_string()),
+    ];
+    let (mut styled, mut plain) = (String::new(), String::new());
+    let mut rest = template;
+    while let Some(open) = rest.find('{') {
+        styled.push_str(&rest[..open]);
+        plain.push_str(&rest[..open]);
+        let after = &rest[open + 1..];
+        let Some(close) = after.find('}') else {
+            break;
+        };
+        let name = &after[..close];
+        if let Some((_, v)) = values.iter().find(|(k, _)| *k == name) {
+            styled.push_str(v);
+            plain.push_str(v);
+        } else if let Some((_, code)) = COLORS.iter().find(|(k, _)| *k == name) {
+            styled.push_str(code);
+        }
+        rest = &after[close + 1..];
+    }
+    styled.push_str(rest);
+    plain.push_str(rest);
+    (styled, plain)
+}
+
+/// Typeahead (S5's handover) applied to the next command: its text, the
+/// command to show, and whether an Enter among it runs that line at once,
+/// with what follows the Enter. Keys that aren't text are dropped: the
+/// editor takes keys only from the terminal.
+pub fn apply_typeahead(command: &str, typeahead: &[u8]) -> (String, bool, Vec<u8>) {
+    let (line, enter, rest) = match typeahead.iter().position(|&b| b == b'\n' || b == b'\r') {
+        Some(at) => (&typeahead[..at], true, typeahead[at + 1..].to_vec()),
+        None => (typeahead, false, Vec::new()),
+    };
+    let text = String::from_utf8_lossy(line);
+    let mut out = command.to_string();
+    let mut chars = text.chars().peekable();
+    while let Some(c) = chars.next() {
+        if c == '\x1b' {
+            // An escape sequence (an arrow, a function key): dropped whole.
+            if chars.peek() == Some(&'[') || chars.peek() == Some(&'O') {
+                chars.next();
+                while let Some(&n) = chars.peek() {
+                    chars.next();
+                    if ('@'..='~').contains(&n) {
+                        break;
+                    }
+                }
+            }
+            continue;
+        }
+        if !c.is_control() {
+            out.push(c);
+        }
+    }
+    (out, enter, rest)
+}
+
+/// Why a read ended.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Action {
+    /// Enter: run this text (the current command as edited, or a command
+    /// typed at `(end)`).
+    Run(String),
+    /// Ctrl-S.
+    Save,
+    /// Ctrl-D at the end of the line, or on an empty one.
+    Quit,
+    /// Moved into or out of `(end)`: read again with the other prompt.
+    Moved,
+}
+
+/// The state the key handlers share with the read.
+struct State {
+    deck: Deck,
+    /// What the history hands `rustyline` on the next swap.
+    target: String,
+    /// The current command's text when it was swapped in (undo guard).
+    loaded: String,
+    /// The read is ending with Enter: the highlighter draws it as run.
+    accepted: bool,
+    action: Option<Action>,
+    template: String,
+    info: PromptInfo,
+    /// The number of commands when the read began: the prompt's width
+    /// follows its digits.
+    count: usize,
+}
+
+type Shared = Arc<Mutex<State>>;
+type Printer = Arc<Mutex<Box<dyn ExternalPrinter + Send>>>;
+
+struct TeleHelper {
+    state: Shared,
+    files: FilenameCompleter,
+}
+
+impl Helper for TeleHelper {}
+impl Hinter for TeleHelper {
+    type Hint = String;
+}
+impl Validator for TeleHelper {}
+
+impl Completer for TeleHelper {
+    type Candidate = Pair;
+    fn complete(
+        &self,
+        line: &str,
+        pos: usize,
+        ctx: &Context<'_>,
+    ) -> rustyline::Result<(usize, Vec<Pair>)> {
+        self.files.complete(line, pos, ctx)
+    }
+}
+
+/// A command drawn with its comment parts in `comment` and the rest in
+/// `code` (S2, S5).
+fn styled(line: &str, code: &str, comment: &str) -> String {
+    let mut out = String::with_capacity(line.len() + 32);
+    let mut at = 0;
+    for range in lexer::comments(line) {
+        out.push_str(code);
+        out.push_str(&line[at..range.start]);
+        out.push_str(comment);
+        out.push_str(&line[range.clone()]);
+        at = range.end;
+    }
+    out.push_str(code);
+    out.push_str(&line[at..]);
+    out.push_str("\x1b[0m");
+    out
+}
+
+impl Highlighter for TeleHelper {
+    fn highlight<'l>(&self, line: &'l str, _pos: usize) -> Cow<'l, str> {
+        if self.state.lock().expect("state").accepted {
+            // As run (S5): bold white, the comment part bold blue.
+            Cow::Owned(styled(line, "\x1b[0;1;37m", "\x1b[0;1;34m"))
+        } else if lexer::comments(line).is_empty() {
+            Cow::Borrowed(line)
+        } else {
+            Cow::Owned(styled(line, "\x1b[0m", "\x1b[0;34m"))
+        }
+    }
+
+    fn highlight_prompt<'b, 's: 'b, 'p: 'b>(
+        &'s self,
+        prompt: &'p str,
+        _default: bool,
+    ) -> Cow<'b, str> {
+        let st = self.state.lock().expect("state");
+        if st.deck.at_end() {
+            return Cow::Borrowed(prompt);
+        }
+        let (styled, _) = render_prompt(&st.template, &st.info, st.deck.index, st.deck.slots.len());
+        Cow::Owned(styled)
+    }
+
+    fn highlight_char(&self, _line: &str, _pos: usize, _kind: CmdKind) -> bool {
+        true
+    }
+}
+
+/// The history of one entry: the command to swap in.
+struct OneEntry(Shared);
+
+impl History for OneEntry {
+    fn get(
+        &self,
+        _index: usize,
+        _dir: SearchDirection,
+    ) -> rustyline::Result<Option<SearchResult<'_>>> {
+        let target = self.0.lock().expect("state").target.clone();
+        Ok(Some(SearchResult {
+            entry: Cow::Owned(target),
+            idx: 1,
+            pos: 0,
+        }))
+    }
+    fn add(&mut self, _line: &str) -> rustyline::Result<bool> {
+        Ok(false)
+    }
+    fn add_owned(&mut self, _line: String) -> rustyline::Result<bool> {
+        Ok(false)
+    }
+    // Long enough that a previous entry always exists.
+    fn len(&self) -> usize {
+        3
+    }
+    fn is_empty(&self) -> bool {
+        false
+    }
+    fn set_max_len(&mut self, _len: usize) -> rustyline::Result<()> {
+        Ok(())
+    }
+    fn ignore_dups(&mut self, _yes: bool) -> rustyline::Result<()> {
+        Ok(())
+    }
+    fn ignore_space(&mut self, _yes: bool) {}
+    fn save(&mut self, _path: &std::path::Path) -> rustyline::Result<()> {
+        Ok(())
+    }
+    fn append(&mut self, _path: &std::path::Path) -> rustyline::Result<()> {
+        Ok(())
+    }
+    fn load(&mut self, _path: &std::path::Path) -> rustyline::Result<()> {
+        Ok(())
+    }
+    fn clear(&mut self) -> rustyline::Result<()> {
+        Ok(())
+    }
+    fn search(
+        &self,
+        _term: &str,
+        _start: usize,
+        _dir: SearchDirection,
+    ) -> rustyline::Result<Option<SearchResult<'_>>> {
+        Ok(None)
+    }
+    fn starts_with(
+        &self,
+        _term: &str,
+        _start: usize,
+        _dir: SearchDirection,
+    ) -> rustyline::Result<Option<SearchResult<'_>>> {
+        Ok(None)
+    }
+}
+
+/// The keys of S3 that `rustyline` doesn't do as wanted.
+#[derive(Debug, Clone, Copy)]
+enum Key {
+    /// Up (only from the first line: true) or Ctrl-P.
+    Previous(bool),
+    /// Down (only from the last line: true) or Ctrl-N.
+    Next(bool),
+    PageUp,
+    PageDown,
+    Help,
+    Duplicate,
+    Delete,
+    UndoDeck,
+    Restore,
+    CtrlD,
+    Save,
+    Enter,
+    UndoGuard,
+}
+
+struct Handler {
+    key: Key,
+    state: Shared,
+    printer: Printer,
+}
+
+/// The keys, as F1 prints them (S3).
+pub const HELP: &str = "\
+Enter run · Up/Down lines, then commands · Ctrl-P/Ctrl-N previous/next · PgUp/PgDn 10 commands
+F1/Ctrl-X h these keys · F2/Ctrl-X d duplicate · F3/Ctrl-X k delete · Ctrl-X u undo · Ctrl-X Enter line break
+Ctrl-C restore · Ctrl-S save · Ctrl-D quit · Tab file names · Ctrl-Z suspend";
+
+/// A message above the prompt, dimmed (S6).
+fn message(printer: &Printer, text: &str) {
+    let _ = printer
+        .lock()
+        .expect("printer")
+        .print(format!("\x1b[2m{text}\x1b[0m"));
+}
+
+impl Handler {
+    /// Moves to command `to` (`len()`: `(end)`), keeping the current
+    /// edits. Crossing `(end)` ends the read.
+    fn go(&self, st: &mut State, current: &str, to: usize) -> Cmd {
+        let was_end = st.deck.at_end();
+        if !was_end {
+            let i = st.deck.index;
+            st.deck.slots[i].text = current.to_string();
+        }
+        st.deck.index = to;
+        if was_end != st.deck.at_end() {
+            st.action = Some(Action::Moved);
+            return Cmd::AcceptLine;
+        }
+        self.swap_in(st)
+    }
+
+    /// After the deck grew or shrank: if the count has another number of
+    /// digits, the prompt's width changes, and the read restarts so that
+    /// `rustyline` measures it again; else the command is swapped in.
+    fn after_resize(&self, st: &mut State) -> Cmd {
+        if st.deck.slots.len().to_string().len() != st.count.to_string().len() {
+            st.action = Some(Action::Moved);
+            return Cmd::AcceptLine;
+        }
+        self.swap_in(st)
+    }
+
+    fn swap_in(&self, st: &mut State) -> Cmd {
+        let text = if st.deck.at_end() {
+            String::new()
+        } else {
+            st.deck.slots[st.deck.index].text.clone()
+        };
+        st.loaded = text.clone();
+        st.target = text;
+        Cmd::PreviousHistory
+    }
+}
+
+impl ConditionalEventHandler for Handler {
+    fn handle(
+        &self,
+        _event: &Event,
+        _n: RepeatCount,
+        _positive: bool,
+        ctx: &EventContext,
+    ) -> Option<Cmd> {
+        let mut st = self.state.lock().expect("state");
+        let current = ctx.line().to_string();
+        let count = st.deck.slots.len();
+        let i = st.deck.index;
+        let first_line = !ctx.line()[..ctx.pos()].contains('\n');
+        let last_line = !ctx.line()[ctx.pos()..].contains('\n');
+        match self.key {
+            Key::Previous(within) => {
+                if within && !first_line {
+                    return None;
+                }
+                if i == 0 {
+                    return Some(Cmd::Noop);
+                }
+                Some(self.go(&mut st, &current, i - 1))
+            }
+            Key::Next(within) => {
+                if within && !last_line {
+                    return None;
+                }
+                if st.deck.at_end() {
+                    return Some(Cmd::Noop);
+                }
+                Some(self.go(&mut st, &current, i + 1))
+            }
+            Key::PageUp => {
+                if i == 0 {
+                    return Some(Cmd::Noop);
+                }
+                Some(self.go(&mut st, &current, i.saturating_sub(10)))
+            }
+            Key::PageDown => {
+                if st.deck.at_end() || count == 0 {
+                    return Some(Cmd::Noop);
+                }
+                Some(self.go(&mut st, &current, (i + 10).min(count - 1)))
+            }
+            Key::Help => {
+                drop(st);
+                message(&self.printer, HELP);
+                Some(Cmd::Noop)
+            }
+            Key::Duplicate => {
+                if st.deck.at_end() {
+                    return Some(Cmd::Noop);
+                }
+                st.deck.duplicate(&current);
+                Some(self.after_resize(&mut st))
+            }
+            Key::Delete => {
+                if st.deck.at_end() {
+                    return Some(Cmd::Noop);
+                }
+                st.deck.delete(&current);
+                if st.deck.at_end() {
+                    st.action = Some(Action::Moved);
+                    return Some(Cmd::AcceptLine);
+                }
+                Some(self.after_resize(&mut st))
+            }
+            Key::UndoDeck => {
+                let was_end = st.deck.at_end();
+                if !st.deck.undo(&current) {
+                    drop(st);
+                    message(&self.printer, "nothing to undo");
+                    return Some(Cmd::Noop);
+                }
+                if was_end != st.deck.at_end() {
+                    st.action = Some(Action::Moved);
+                    return Some(Cmd::AcceptLine);
+                }
+                Some(self.after_resize(&mut st))
+            }
+            Key::Restore => {
+                if st.deck.at_end() {
+                    return Some(if current.is_empty() {
+                        drop(st);
+                        message(&self.printer, "Ctrl-D quits");
+                        Cmd::Noop
+                    } else {
+                        st.target = String::new();
+                        st.loaded = String::new();
+                        Cmd::PreviousHistory
+                    });
+                }
+                let saved = st.deck.slots[i].saved.clone();
+                if saved == current {
+                    drop(st);
+                    message(&self.printer, "Ctrl-D quits");
+                    return Some(Cmd::Noop);
+                }
+                st.deck.slots[i].text = saved;
+                Some(self.swap_in(&mut st))
+            }
+            Key::CtrlD => {
+                if ctx.pos() == ctx.line().len() || ctx.line().is_empty() {
+                    if !st.deck.at_end() {
+                        st.deck.slots[i].text = current;
+                    }
+                    st.action = Some(Action::Quit);
+                    Some(Cmd::AcceptLine)
+                } else {
+                    // Elsewhere: delete the character under the cursor.
+                    None
+                }
+            }
+            Key::Save => {
+                if !st.deck.at_end() {
+                    st.deck.slots[i].text = current;
+                }
+                st.action = Some(Action::Save);
+                Some(Cmd::AcceptLine)
+            }
+            Key::Enter => {
+                st.accepted = true;
+                Some(Cmd::AcceptLine)
+            }
+            Key::UndoGuard => {
+                // Undo stops at the command as loaded: it can't undo a swap.
+                if current == st.loaded {
+                    Some(Cmd::Noop)
+                } else {
+                    None
+                }
+            }
+        }
+    }
+}
+
+/// The line editor.
+pub struct Editor {
+    rl: Rustyline<TeleHelper, OneEntry>,
+    state: Shared,
+    printer: Printer,
+}
+
+impl Editor {
+    pub fn new(deck: Deck, template: String, info: PromptInfo) -> rustyline::Result<Editor> {
+        let state: Shared = Arc::new(Mutex::new(State {
+            deck,
+            target: String::new(),
+            loaded: String::new(),
+            accepted: false,
+            action: None,
+            template,
+            info,
+            count: 0,
+        }));
+        let config = Config::builder().auto_add_history(false).build();
+        let mut rl: Rustyline<TeleHelper, OneEntry> =
+            Rustyline::with_history(config, OneEntry(state.clone()))?;
+        rl.set_helper(Some(TeleHelper {
+            state: state.clone(),
+            files: FilenameCompleter::new(),
+        }));
+        let printer: Printer = Arc::new(Mutex::new(Box::new(rl.create_external_printer()?)));
+        let mut editor = Editor { rl, state, printer };
+        editor.bind_keys();
+        Ok(editor)
+    }
+
+    fn bind_keys(&mut self) {
+        let plain = |c: KeyCode| Event::from(KeyEvent(c, Modifiers::NONE));
+        let chord =
+            |c: char| Event::KeySeq(vec![KeyEvent::ctrl('X'), KeyEvent::new(c, Modifiers::NONE)]);
+        let bindings = [
+            (plain(KeyCode::Up), Key::Previous(true)),
+            (plain(KeyCode::Down), Key::Next(true)),
+            (Event::from(KeyEvent::ctrl('P')), Key::Previous(false)),
+            (Event::from(KeyEvent::ctrl('N')), Key::Next(false)),
+            (plain(KeyCode::PageUp), Key::PageUp),
+            (plain(KeyCode::PageDown), Key::PageDown),
+            (plain(KeyCode::F(1)), Key::Help),
+            (chord('h'), Key::Help),
+            (plain(KeyCode::F(2)), Key::Duplicate),
+            (chord('d'), Key::Duplicate),
+            (plain(KeyCode::F(3)), Key::Delete),
+            (chord('k'), Key::Delete),
+            (chord('u'), Key::UndoDeck),
+            (Event::from(KeyEvent::ctrl('C')), Key::Restore),
+            (Event::from(KeyEvent::ctrl('D')), Key::CtrlD),
+            (Event::from(KeyEvent::ctrl('S')), Key::Save),
+            (plain(KeyCode::Enter), Key::Enter),
+            (Event::from(KeyEvent::ctrl('_')), Key::UndoGuard),
+        ];
+        for (event, key) in bindings {
+            self.rl.bind_sequence(
+                event,
+                EventHandler::Conditional(Box::new(Handler {
+                    key,
+                    state: self.state.clone(),
+                    printer: self.printer.clone(),
+                })),
+            );
+        }
+        self.rl.bind_sequence(
+            Event::KeySeq(vec![
+                KeyEvent::ctrl('X'),
+                KeyEvent(KeyCode::Enter, Modifiers::NONE),
+            ]),
+            EventHandler::Simple(Cmd::Newline),
+        );
+    }
+
+    /// A message above the prompt (S6): during a read, through the
+    /// editor; outside one, on its own line.
+    pub fn printer(&self) -> Printer {
+        self.printer.clone()
+    }
+
+    /// The deck, as the reads leave it.
+    pub fn deck(&self) -> Deck {
+        self.state.lock().expect("state").deck.clone()
+    }
+
+    pub fn with_deck<R>(&self, f: impl FnOnce(&mut Deck) -> R) -> R {
+        f(&mut self.state.lock().expect("state").deck)
+    }
+
+    pub fn set_info(&self, info: PromptInfo) {
+        self.state.lock().expect("state").info = info;
+    }
+
+    /// One read: the current command (or `prefill` instead of its text),
+    /// until Enter, Ctrl-S, Ctrl-D or a move across `(end)`.
+    pub fn read(&mut self, prefill: Option<String>) -> rustyline::Result<Action> {
+        let (prompt, text) = {
+            let mut st = self.state.lock().expect("state");
+            st.accepted = false;
+            st.action = None;
+            let count = st.deck.slots.len();
+            st.count = count;
+            let text = if st.deck.at_end() {
+                String::new()
+            } else {
+                st.deck.slots[st.deck.index].text.clone()
+            };
+            st.loaded = text.clone();
+            let template = if st.deck.at_end() {
+                END_PROMPT
+            } else {
+                st.template.as_str()
+            };
+            let (styled, plain) = render_prompt(template, &st.info, st.deck.index, count);
+            let prompt = if st.deck.at_end() { styled } else { plain };
+            (prompt, prefill.unwrap_or(text))
+        };
+        let result = self.rl.readline_with_initial(&prompt, (&text, ""));
+        let mut st = self.state.lock().expect("state");
+        let line = match result {
+            Ok(line) => line,
+            Err(rustyline::error::ReadlineError::Interrupted) => String::new(),
+            Err(rustyline::error::ReadlineError::Eof) => return Ok(Action::Quit),
+            Err(e) => return Err(e),
+        };
+        if let Some(action) = st.action.take() {
+            return Ok(action);
+        }
+        if !st.deck.at_end() {
+            let i = st.deck.index;
+            st.deck.slots[i].text = line.clone();
+        }
+        Ok(Action::Run(line))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn info() -> PromptInfo {
+        PromptInfo {
+            name: "talk".into(),
+            cwd: "~/dir".into(),
+            status: 0,
+        }
+    }
+
+    #[test]
+    fn the_default_prompt_pads_the_index() {
+        let (styled, plain) = render_prompt(DEFAULT_PROMPT, &info(), 2, 42);
+        assert_eq!(plain, "[talk:~/dir ( 3/42)]$ ");
+        assert_eq!(styled, "\x1b[90m[talk:~/dir ( 3/42)]$ \x1b[0m");
+        let (_, end) = render_prompt(END_PROMPT, &info(), 42, 42);
+        assert_eq!(end, "[talk:~/dir (end)]$ ");
+    }
+
+    #[test]
+    fn templates_are_checked() {
+        assert!(check_template("$ ").is_ok());
+        assert!(check_template("{bold}{name}{reset} {status}> ").is_ok());
+        assert!(check_template("{nope}").is_err());
+        assert!(check_template("{cwd").is_err());
+    }
+
+    #[test]
+    fn blank_and_comment_commands_are_inert() {
+        assert!(is_inert(""));
+        assert!(is_inert("   "));
+        assert!(is_inert("# --- Part 2 ---"));
+        assert!(is_inert("# a\n\n  # b"));
+        assert!(!is_inert("echo a # b"));
+        assert!(!is_inert("echo '#'"));
+    }
+
+    #[test]
+    fn typeahead_is_applied_as_text() {
+        assert_eq!(
+            apply_typeahead("ls", b"hello"),
+            ("lshello".into(), false, vec![])
+        );
+        assert_eq!(
+            apply_typeahead("ls", b" -l\nmore"),
+            ("ls -l".into(), true, b"more".to_vec())
+        );
+        // An arrow, a tab, a control key: dropped.
+        assert_eq!(
+            apply_typeahead("ls", b"a\x1b[Ab\tc\x01d"),
+            ("lsabcd".into(), false, vec![])
+        );
+        assert_eq!(apply_typeahead("echo ", "é".as_bytes()).0, "echo é");
+    }
+
+    #[test]
+    fn the_deck_duplicates_deletes_and_undoes() {
+        let mut deck = Deck::new(vec!["a".into(), "b".into()]);
+        deck.duplicate("a1");
+        assert_eq!(deck.texts(), ["a1", "a1", "b"]);
+        assert_eq!(deck.index, 1);
+        deck.delete("a1x");
+        assert_eq!(deck.texts(), ["a1", "b"]);
+        assert!(deck.undo("b"));
+        assert_eq!(deck.texts(), ["a1", "a1x", "b"]);
+        assert_eq!(deck.index, 1);
+        assert!(deck.undo("a1x"));
+        assert_eq!(deck.texts(), ["a1", "b"]);
+        assert!(!deck.undo("a1"));
+    }
+}

@@ -26,5 +26,12 @@ SPDX-License-Identifier: MIT
   and a failure or a stop is named (`[exit 3]`, `[stopped: job 1, fg
   resumes it]`); keys a command left unread come back to the prompt; a
   third Ctrl-C while Bash is stuck offers to stop the step's processes.
+- teleprompt presents a deck: the next command at the prompt
+  (`[talk:~/dir (3/42)]$`), Enter to run it, Up/Down, Ctrl-P/Ctrl-N,
+  PgUp/PgDn, duplicate, delete and undo, Ctrl-C to restore, Ctrl-X Enter
+  for a line break, file name completion, F1 for the keys; edits kept;
+  comments shown in blue; `(end)` after the last command; Ctrl-S saves
+  (atomically, asking if the file changed on disk); Ctrl-D quits, asking;
+  the exit hooks run; a session ended by a command can be restarted.
 - Releases: from a tag, uploaded to crates.io after the nixpkgs recipe
   builds and the maintainer approves (`docs/releasing.md`).

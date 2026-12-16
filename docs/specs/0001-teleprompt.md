@@ -422,11 +422,16 @@ is not used, because macOS terminals don't send it by default.
   queue, as readline takes over a terminal, so `hello` typed during
   `sleep 5` lands at the end of the next command, already echoed and
   line-edited by the terminal, as in Bash; an Enter among them runs that
-  line. They never reach a later step's commands, which Bash itself
+  line. They are applied as text: the line editor takes keys only from
+  the terminal, so keys that aren't text (arrows, function keys, Tab,
+  Ctrl combinations) can't be replayed into it and are dropped; the
+  terminal's line editing has already turned most typing into text. They never reach a later step's commands, which Bash itself
   wouldn't allow: its prompt reads the terminal after every command line,
   whereas the session's Bash reads its steps from a pipe. Within a step,
   keys go to whichever of its commands reads the terminal next, as in
-  Bash.
+  Bash. The other way, keys the line editor has already read past the Enter
+  (typed in the same instant, or pasted with it) stay with the editor
+  for its next read: never lost, but not the command's.
 - **After it:**
   - **the partial line:** teleprompt writes as many spaces as the
     terminal is wide, then a carriage return and an erase to the end of
@@ -494,10 +499,11 @@ is not used, because macOS terminals don't send it by default.
 
 ### S6. The prompt and the display
 
-- **Default prompt:** `[demo:~/dir (3/42)]$ ` in gray: the working
-  directory as Bash has it (`~` for the home), the command's number and
-  the count; `(end)` after the last (S3).
-- `--prompt TEMPLATE`, with `{cwd}`, `{index}`, `{count}`, `{status}`
+- **Default prompt:** `[talk:~/dir (3/42)]$ ` in gray: the script's
+  name (its stem, `talk` for `talk.sh`), the working directory as Bash
+  has it (`~` for the home), the command's number and the count; `(end)`
+  after the last (S3).
+- `--prompt TEMPLATE`, with `{name}`, `{cwd}`, `{index}`, `{count}`, `{status}`
   (the last command's) and the colors `{gray}`, `{reset}`, ...: for
   decks that want `$ ` alone, or their own label.
 - **Messages** (saved, a warning, the F1 help) are printed above the

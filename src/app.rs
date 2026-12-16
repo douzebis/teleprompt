@@ -1,0 +1,462 @@
+// SPDX-FileCopyrightText: 2026 Frederic Ruget <fred@atlant.is> (GitHub: @douzebis)
+//
+// SPDX-License-Identifier: MIT
+
+//! Presenting a script (docs/specs/0001-teleprompt.md S3, S5, S6, S7): the
+//! prompt, running each command through the relay, saving, quitting.
+
+use std::path::{Path, PathBuf};
+use std::process::ExitCode;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::Duration;
+
+use crate::cli::Cli;
+use crate::editor::{self, Action, Deck, Editor, PromptInfo};
+use crate::relay::{self, StepEnd, Terminal, Winch};
+use crate::save;
+use crate::script::{self, Script};
+use crate::session::{self, Event, Outcome, Session};
+
+/// S7: after the hang-up, Bash has 3 seconds before SIGTERM, then 2 more
+/// before SIGKILL.
+const END_GRACE: (Duration, Duration) = (Duration::from_secs(3), Duration::from_secs(2));
+
+/// A dimmed line of teleprompt's own, outside a read (S6).
+fn note(text: &str) {
+    eprintln!("\x1b[2m{text}\x1b[0m");
+}
+
+/// Asks a one-key question on the terminal: the first key among `keys`
+/// (lowercase) is the answer; Enter answers `default` if there is one;
+/// Esc and Ctrl-C answer `cancel`.
+fn ask(
+    term: &mut Terminal,
+    question: &str,
+    keys: &str,
+    default: Option<char>,
+    cancel: char,
+) -> char {
+    use std::io::Write;
+    let mut out = std::io::stdout();
+    let _ = write!(out, "\x1b[2m{question}\x1b[0m ");
+    let _ = out.flush();
+    let answer = (|| -> std::io::Result<char> {
+        term.raw()?;
+        loop {
+            let mut byte = [0u8; 1];
+            // SAFETY: reads into a valid buffer from standard input.
+            let n = unsafe { libc::read(0, byte.as_mut_ptr().cast(), 1) };
+            if n <= 0 {
+                return Ok(cancel);
+            }
+            let c = (byte[0] as char).to_ascii_lowercase();
+            match byte[0] {
+                b'\r' | b'\n' if default.is_some() => return Ok(default.expect("checked")),
+                0x1b | 0x03 => return Ok(cancel),
+                _ if keys.contains(c) => return Ok(c),
+                _ => {}
+            }
+        }
+    })()
+    .unwrap_or(cancel);
+    let _ = term.restore();
+    println!("{answer}");
+    answer
+}
+
+/// The working directory as the prompt shows it: `~` for the home.
+fn display_cwd(pwd: &Path) -> String {
+    match std::env::var_os("HOME").map(PathBuf::from) {
+        Some(home) if pwd == home => "~".into(),
+        Some(home) => match pwd.strip_prefix(&home) {
+            Ok(rest) if !home.as_os_str().is_empty() && home != Path::new("/") => {
+                format!("~/{}", rest.display())
+            }
+            _ => pwd.display().to_string(),
+        },
+        None => pwd.display().to_string(),
+    }
+}
+
+/// A shell word holding `text` exactly.
+fn shell_quote(text: &str) -> String {
+    format!("'{}'", text.replace('\'', r"'\''"))
+}
+
+struct App {
+    path: PathBuf,
+    name: String,
+    /// The file's bytes as last loaded or saved: a save first checks that
+    /// the file still holds them (S7).
+    on_disk: Vec<u8>,
+    /// The commands as last loaded or saved: what "unsaved" compares to.
+    file_commands: Vec<String>,
+    shebang: Option<String>,
+    init: Option<PathBuf>,
+    strict_init: bool,
+    options: session::Options,
+}
+
+impl App {
+    fn unsaved(&self, deck: &Deck) -> bool {
+        deck.texts() != self.file_commands
+    }
+
+    fn render(&self, deck: &Deck) -> String {
+        script::render(&Script {
+            shebang: self.shebang.clone(),
+            commands: deck
+                .texts()
+                .into_iter()
+                .map(|text| script::Command { text, line: 0 })
+                .collect(),
+        })
+    }
+
+    /// Ctrl-S (S7): saved atomically; if the file changed on disk since it
+    /// was loaded or saved, asks first. Returns whether it saved.
+    fn save(&mut self, term: &mut Terminal, deck: &mut Deck) -> bool {
+        let content = self.render(deck);
+        let mut path = self.path.clone();
+        let current = std::fs::read(&self.path).ok();
+        if current.as_deref() != Some(&self.on_disk[..]) {
+            let name = self.path.display();
+            match ask(
+                term,
+                &format!("{name} changed on disk since it was loaded. (o)verwrite, write a (c)opy, or (a)bort?"),
+                "oca",
+                None,
+                'a',
+            ) {
+                'o' => {}
+                'c' => path = save::copy_name(&self.path),
+                _ => {
+                    note("not saved");
+                    return false;
+                }
+            }
+        }
+        match save::write_atomically(&path, content.as_bytes()) {
+            Ok(()) => {
+                note(&format!("saved {}", path.display()));
+                if path == self.path {
+                    self.on_disk = content.into_bytes();
+                    self.file_commands = deck.texts();
+                    deck.mark_saved();
+                }
+                true
+            }
+            Err(e) => {
+                note(&format!("can't save {}: {e}", path.display()));
+                false
+            }
+        }
+    }
+
+    /// Starts a session and runs the init file (S1, S4, S11).
+    fn start(&self, term: &mut Terminal, winch: &Winch) -> Result<Session, String> {
+        let mut session = Session::start(&self.options).map_err(|e| e.to_string())?;
+        if let Some(init) = &self.init {
+            let text = format!("source -- {}", shell_quote(&init.to_string_lossy()));
+            match relay::run_step(term, &mut session, Some(winch), 0, &text) {
+                Ok(StepEnd::Done {
+                    outcome: Outcome::Ran(r),
+                    ..
+                }) if r.status != 0 && self.strict_init => {
+                    return Err(format!(
+                        "the init file {} failed (exit {})",
+                        init.display(),
+                        r.status
+                    ));
+                }
+                Ok(StepEnd::Exited(_)) => {
+                    return Err(format!(
+                        "the init file {} ended the session",
+                        init.display()
+                    ))
+                }
+                Err(e) => return Err(e.to_string()),
+                Ok(_) => {}
+            }
+        }
+        Ok(session)
+    }
+}
+
+/// Runs the exit hooks (S4): in the session if it lives, each failure
+/// ignored; else each in a new `bash --noprofile --norc` in the last
+/// working directory.
+fn run_hooks(
+    term: &mut Terminal,
+    session: &mut Session,
+    winch: &Winch,
+    hooks: &[String],
+    cwd: &Path,
+) {
+    for hook in hooks {
+        if session.exited().is_none() {
+            let _ = relay::run_step(term, session, Some(winch), 0, hook);
+        } else {
+            let _ = std::process::Command::new(session.bash())
+                .args(["--noprofile", "--norc", "-c", hook])
+                .current_dir(cwd)
+                .status();
+        }
+    }
+}
+
+/// One read, the session's output printed above the prompt meanwhile (S5).
+fn read(
+    editor: &mut Editor,
+    session: &mut Session,
+    prefill: Option<String>,
+) -> rustyline::Result<Action> {
+    let printer = editor.printer();
+    let stop = AtomicBool::new(false);
+    std::thread::scope(|scope| {
+        let pump = scope.spawn(|| {
+            while !stop.load(Ordering::Relaxed) {
+                match session.next_event(Some(Duration::from_millis(50))) {
+                    Ok(Some(Event::Output(bytes))) => {
+                        let text = String::from_utf8_lossy(&bytes).into_owned();
+                        let _ = printer.lock().expect("printer").print(text);
+                    }
+                    Ok(Some(Event::Exited(_))) | Err(_) => break,
+                    _ => {}
+                }
+            }
+        });
+        let action = editor.read(prefill);
+        stop.store(true, Ordering::Relaxed);
+        let _ = pump.join();
+        action
+    })
+}
+
+/// Presents the script; the program's exit status.
+pub fn run(cli: &Cli, path: &Path, script: Script) -> ExitCode {
+    let mut term = match Terminal::new(0, 1) {
+        Ok(term) => term,
+        Err(_) => {
+            eprintln!("teleprompt: needs a terminal (standard input and output)");
+            return ExitCode::FAILURE;
+        }
+    };
+    let winch = match Winch::install() {
+        Ok(w) => w,
+        Err(e) => {
+            eprintln!("teleprompt: {e}");
+            return ExitCode::FAILURE;
+        }
+    };
+    let siblings = script::siblings(path);
+    let init = if cli.no_init {
+        None
+    } else {
+        cli.init.clone().or(siblings.init)
+    };
+    let template = cli
+        .prompt
+        .clone()
+        .unwrap_or_else(|| editor::DEFAULT_PROMPT.to_string());
+    if let Err(e) = editor::check_template(&template) {
+        eprintln!("teleprompt: {e}");
+        return ExitCode::from(2);
+    }
+    let absolute = std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
+    let count = script.commands.len();
+    let mut options = session::Options::new();
+    options.size = term.size().unwrap_or(options.size);
+    options.termios = Some(*term.saved());
+    options.env.extend([
+        ("TELEPROMPT".into(), "1".into()),
+        ("TELEPROMPT_SCRIPT".into(), absolute.into_os_string()),
+        ("TELEPROMPT_COUNT".into(), count.to_string().into()),
+        ("TELEPROMPT_INDEX".into(), "0".into()),
+    ]);
+    let commands: Vec<String> = script.commands.iter().map(|c| c.text.clone()).collect();
+    let mut app = App {
+        path: path.to_path_buf(),
+        name: path
+            .file_stem()
+            .map(|s| s.to_string_lossy().into_owned())
+            .unwrap_or_default(),
+        on_disk: std::fs::read(path).unwrap_or_default(),
+        file_commands: commands.clone(),
+        shebang: script.shebang.clone(),
+        init,
+        strict_init: cli.strict_init,
+        options,
+    };
+    let mut session = match app.start(&mut term, &winch) {
+        Ok(s) => s,
+        Err(e) => {
+            eprintln!("teleprompt: {e}");
+            return ExitCode::FAILURE;
+        }
+    };
+
+    let mut deck = Deck::new(commands);
+    if let Some(n) = cli.start {
+        deck.index = (n as usize - 1).min(deck.slots.len());
+    }
+    let info = |session: &Session, name: &str| PromptInfo {
+        name: name.to_string(),
+        cwd: session
+            .last()
+            .map(|r| display_cwd(&r.pwd))
+            .unwrap_or_default(),
+        status: session.last().map_or(0, |r| r.status),
+    };
+    let mut editor = match Editor::new(deck, template, info(&session, &app.name)) {
+        Ok(e) => e,
+        Err(e) => {
+            eprintln!("teleprompt: {e}");
+            return ExitCode::FAILURE;
+        }
+    };
+    let mut typeahead: Vec<u8> = Vec::new();
+    // Whether the session's exit hooks have run (when it ended by itself).
+    let mut hooks_done = false;
+
+    loop {
+        editor.set_info(info(&session, &app.name));
+        // Keys a command left unread (S5's handover).
+        let (prefill, run_now) = if typeahead.is_empty() {
+            (None, None)
+        } else {
+            let current = editor.with_deck(|d| {
+                if d.at_end() {
+                    String::new()
+                } else {
+                    d.slots[d.index].text.clone()
+                }
+            });
+            let (text, enter, rest) = editor::apply_typeahead(&current, &typeahead);
+            typeahead = rest;
+            if enter {
+                (None, Some(text))
+            } else {
+                (Some(text), None)
+            }
+        };
+        let action = match run_now {
+            Some(text) => {
+                editor.with_deck(|d| {
+                    if !d.at_end() {
+                        let i = d.index;
+                        d.slots[i].text = text.clone();
+                    }
+                });
+                Action::Run(text)
+            }
+            None => match read(&mut editor, &mut session, prefill) {
+                Ok(a) => a,
+                Err(e) => {
+                    eprintln!("teleprompt: {e}");
+                    break;
+                }
+            },
+        };
+        match action {
+            Action::Moved => continue,
+            Action::Save => {
+                let mut deck = editor.deck();
+                app.save(&mut term, &mut deck);
+                editor.with_deck(|d| *d = deck);
+            }
+            Action::Quit => {
+                let deck = editor.deck();
+                let quit = if app.unsaved(&deck) {
+                    match ask(
+                        &mut term,
+                        &format!(
+                            "Save changes to {}? (y)es, (n)o, (c)ancel",
+                            app.path.display()
+                        ),
+                        "ync",
+                        None,
+                        'c',
+                    ) {
+                        'y' => {
+                            let mut deck = deck;
+                            let saved = app.save(&mut term, &mut deck);
+                            editor.with_deck(|d| *d = deck);
+                            saved
+                        }
+                        'n' => true,
+                        _ => false,
+                    }
+                } else {
+                    ask(&mut term, "Quit? (y/N)", "yn", Some('n'), 'n') == 'y'
+                };
+                if quit {
+                    break;
+                }
+            }
+            Action::Run(text) => {
+                let (at_end, index) = editor.with_deck(|d| (d.at_end(), d.index));
+                if !editor::is_inert(&text) {
+                    match relay::run_step(&mut term, &mut session, Some(&winch), index + 1, &text) {
+                        Ok(StepEnd::Done {
+                            typeahead: keys, ..
+                        }) => typeahead = keys,
+                        Ok(StepEnd::Exited(status)) => {
+                            let hooks = session.hooks().to_vec();
+                            let cwd = session
+                                .last()
+                                .map(|r| r.pwd.clone())
+                                .unwrap_or_else(|| PathBuf::from("/"));
+                            run_hooks(&mut term, &mut session, &winch, &hooks, &cwd);
+                            hooks_done = true;
+                            let code = status
+                                .code()
+                                .map_or_else(|| "a signal".to_string(), |c| format!("exit {c}"));
+                            note(&format!("the session ended ({code})"));
+                            if ask(
+                                &mut term,
+                                "Restart it (a new Bash, the init file again)? (Y/n)",
+                                "yn",
+                                Some('y'),
+                                'n',
+                            ) == 'y'
+                            {
+                                match app.start(&mut term, &winch) {
+                                    Ok(s) => {
+                                        session = s;
+                                        hooks_done = false;
+                                    }
+                                    Err(e) => {
+                                        eprintln!("teleprompt: {e}");
+                                        break;
+                                    }
+                                }
+                            } else {
+                                break;
+                            }
+                        }
+                        Err(e) => {
+                            eprintln!("teleprompt: {e}");
+                            break;
+                        }
+                    }
+                }
+                if !at_end {
+                    editor.with_deck(|d| d.index += 1);
+                }
+            }
+        }
+    }
+
+    if !hooks_done {
+        let hooks = session.hooks().to_vec();
+        let cwd = session
+            .last()
+            .map(|r| r.pwd.clone())
+            .unwrap_or_else(|| PathBuf::from("/"));
+        run_hooks(&mut term, &mut session, &winch, &hooks, &cwd);
+    }
+    let _ = session.end(END_GRACE);
+    let _ = term.restore();
+    ExitCode::SUCCESS
+}

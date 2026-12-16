@@ -1012,6 +1012,43 @@ impl Session {
         }
     }
 
+    /// Ends the session as S7 says: Bash asked to end (an end of file on
+    /// its input), the pseudo-terminal closed (which hangs up what the
+    /// session still runs, stopped jobs included), then, if Bash is still
+    /// there after `grace.0`, SIGTERM, and SIGKILL after `grace.1`. Each
+    /// descriptor is closed in place (`/dev/null` put over it).
+    pub fn end(&mut self, grace: (Duration, Duration)) -> io::Result<ExitStatus> {
+        if let Some(status) = self.exited {
+            return Ok(status);
+        }
+        let null = File::options().read(true).write(true).open("/dev/null")?;
+        for fd in [
+            self.steps.as_raw_fd(),
+            self.master.as_raw_fd(),
+            self.slave.as_raw_fd(),
+        ] {
+            // SAFETY: duplicates a valid descriptor over another.
+            if unsafe { libc::dup2(null.as_raw_fd(), fd) } < 0 {
+                return Err(io::Error::last_os_error());
+            }
+        }
+        let pid = self.pid();
+        for (wait, signal) in [(grace.0, libc::SIGTERM), (grace.1, libc::SIGKILL)] {
+            let deadline = Instant::now() + wait;
+            while Instant::now() < deadline {
+                if let Some(status) = self.child.try_wait()? {
+                    self.exited = Some(status);
+                    return Ok(status);
+                }
+                std::thread::sleep(Duration::from_millis(10));
+            }
+            // SAFETY: plain kill.
+            unsafe { libc::kill(pid, signal) };
+        }
+        self.kill();
+        Ok(self.exited.expect("killed"))
+    }
+
     /// Ends the session at once: every process of Bash's session killed.
     pub fn kill(&mut self) {
         if self.exited.is_none() {

@@ -2,16 +2,17 @@
 //
 // SPDX-License-Identifier: MIT
 
-//! Where Bash's quoting and comments put a command's text. The script's
-//! reader needs one answer from it: whether a line ends in a continuing
-//! backslash (docs/specs/0001-teleprompt.md S2). Bash's rule, followed here
+//! Where Bash's quoting and comments put a command's text. Two answers
+//! (docs/specs/0001-teleprompt.md S2): whether a line ends in a continuing
+//! backslash, for the script's reader; where the comments are, for the
+//! display (here-document bodies hold none). Bash's rule, followed here
 //! and tested against Bash itself (tests/continuation.rs): the text ends in
 //! an unescaped `\`, outside single quotes, `$'…'` and comments. A comment
 //! starts at a `#` that begins a token: at the start, or after a blank or
 //! one of `| & ; ( ) < >` (Bash's `read_token`, once blanks are skipped).
 //!
-//! Not modeled, as no one-line command depends on them: here-document
-//! bodies, and a `case` pattern's `)` inside `$(…)`.
+//! Not modeled: a `case` pattern's `)` inside `$(…)`; here-document bodies
+//! for the continuation rule (no one-line command has one).
 
 /// Where the lexer is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -41,8 +42,103 @@ enum Nest {
 /// Whether `text` (a command's lines so far, joined with newlines) ends in
 /// a backslash that continues it onto the next line, as Bash reads it.
 pub fn continues(text: &str) -> bool {
+    scan(text, false).continues
+}
+
+/// The comment parts of `text`, as byte ranges: what S2 shows in another
+/// color. Here-document bodies hold none. Display only: a wrong range
+/// never changes what runs.
+pub fn comments(text: &str) -> Vec<std::ops::Range<usize>> {
+    let chars: Vec<(usize, char)> = text.char_indices().collect();
+    let byte = |i: usize| chars.get(i).map_or(text.len(), |&(b, _)| b);
+    scan(text, true)
+        .comments
+        .into_iter()
+        .map(|(a, b)| byte(a)..byte(b))
+        .collect()
+}
+
+struct Scan {
+    continues: bool,
+    /// Character ranges.
+    comments: Vec<(usize, usize)>,
+}
+
+/// A here-document announced on the current line: its delimiter, and
+/// whether its lines' leading tabs are stripped (`<<-`).
+struct HereDoc {
+    delimiter: String,
+    strip_tabs: bool,
+}
+
+/// The delimiter word after `<<` or `<<-` at `i`: its text with quotes and
+/// backslashes removed, and where it ends.
+fn here_word(chars: &[char], mut i: usize) -> (String, usize) {
+    while matches!(chars.get(i), Some(' ' | '\t')) {
+        i += 1;
+    }
+    let mut word = String::new();
+    while let Some(&c) = chars.get(i) {
+        match c {
+            ' ' | '\t' | '\n' | ';' | '&' | '|' | '<' | '>' | '(' | ')' => break,
+            '\'' | '"' => {
+                i += 1;
+                while let Some(&q) = chars.get(i) {
+                    i += 1;
+                    if q == c {
+                        break;
+                    }
+                    word.push(q);
+                }
+                continue;
+            }
+            '\\' => {
+                if let Some(&n) = chars.get(i + 1) {
+                    word.push(n);
+                }
+                i += 2;
+                continue;
+            }
+            _ => word.push(c),
+        }
+        i += 1;
+    }
+    (word, i)
+}
+
+/// Skips the bodies of `pending` here-documents starting at `i` (the start
+/// of a line); returns where the next line starts.
+fn skip_bodies(chars: &[char], mut i: usize, pending: &mut Vec<HereDoc>) -> usize {
+    for doc in pending.drain(..) {
+        while i < chars.len() {
+            let end = (i..chars.len())
+                .find(|&k| chars[k] == '\n')
+                .unwrap_or(chars.len());
+            let line: String = chars[i..end].iter().collect();
+            let line = if doc.strip_tabs {
+                line.trim_start_matches('\t')
+            } else {
+                &line
+            };
+            i = (end + 1).min(chars.len());
+            if line == doc.delimiter {
+                break;
+            }
+        }
+    }
+    i
+}
+
+/// Bash's reading of `text`: where it continues, where its comments are;
+/// here-document bodies modeled if `heredocs` (for the comments: the
+/// continuation rule is the one tested against Bash, which doesn't need
+/// them).
+fn scan(text: &str, heredocs: bool) -> Scan {
     let chars: Vec<char> = text.chars().collect();
     let mut stack = vec![Ctx::Command(Nest::Top)];
+    let mut comments = Vec::new();
+    let mut comment_start = 0;
+    let mut pending: Vec<HereDoc> = Vec::new();
     // In command text: whether the next character begins a token.
     let mut token_start = true;
     let mut i = 0;
@@ -55,7 +151,10 @@ pub fn continues(text: &str) -> bool {
         // next one (in a comment or single quotes, it is a plain character).
         if c == '\\' && !matches!(ctx, Ctx::Comment | Ctx::Single) {
             if next.is_none() {
-                return ctx != Ctx::AnsiC;
+                return Scan {
+                    continues: ctx != Ctx::AnsiC,
+                    comments,
+                };
             }
             // Backslash-newline vanishes, leaving the token as it was; any
             // other escape is part of a word.
@@ -66,8 +165,31 @@ pub fn continues(text: &str) -> bool {
             continue;
         }
 
+        // A here-document's operator, in command text (not `<<<`).
+        if heredocs
+            && matches!(ctx, Ctx::Command(_))
+            && c == '<'
+            && next == Some('<')
+            && chars.get(i + 2) != Some(&'<')
+        {
+            let strip_tabs = chars.get(i + 2) == Some(&'-');
+            let (delimiter, after) = here_word(&chars, i + 2 + usize::from(strip_tabs));
+            if !delimiter.is_empty() {
+                pending.push(HereDoc {
+                    delimiter,
+                    strip_tabs,
+                });
+            }
+            token_start = false;
+            i = after;
+            continue;
+        }
+
         if let Some((width, inner)) = opening(&chars, i, ctx, token_start) {
             stack.push(inner);
+            if inner == Ctx::Comment {
+                comment_start = i;
+            }
             token_start = matches!(inner, Ctx::Command(_));
             i += width;
             continue;
@@ -77,6 +199,7 @@ pub fn continues(text: &str) -> bool {
             Ctx::Comment => {
                 if c == '\n' {
                     stack.pop();
+                    comments.push((comment_start, i));
                     token_start = true;
                 }
             }
@@ -120,8 +243,19 @@ pub fn continues(text: &str) -> bool {
             _ => {}
         }
         i += 1;
+        // A line ended in command text: the here-documents it announced
+        // follow.
+        if c == '\n' && !pending.is_empty() && matches!(stack.last(), Some(Ctx::Command(_))) {
+            i = skip_bodies(&chars, i, &mut pending);
+        }
     }
-    false
+    if stack.last() == Some(&Ctx::Comment) {
+        comments.push((comment_start, chars.len()));
+    }
+    Scan {
+        continues: false,
+        comments,
+    }
 }
 
 /// What opens at `i` in context `ctx`, if anything: its width and the
@@ -212,6 +346,38 @@ mod tests {
     #[test]
     fn a_subshell_ends_before_an_operator() {
         assert!(!continues("(echo a)#b \\"));
+    }
+
+    fn commented(text: &str) -> Vec<&str> {
+        super::comments(text)
+            .into_iter()
+            .map(|r| &text[r])
+            .collect()
+    }
+
+    #[test]
+    fn comments_are_found_as_bash_reads_them() {
+        assert_eq!(commented("echo a # note"), ["# note"]);
+        assert_eq!(commented("# only"), ["# only"]);
+        assert_eq!(
+            commented("echo a#b ${#x} '#' \"#\" \\# $#"),
+            Vec::<&str>::new()
+        );
+        assert_eq!(commented("a # one\nb # two"), ["# one", "# two"]);
+        assert_eq!(commented("echo é # café"), ["# café"]);
+    }
+
+    #[test]
+    fn here_document_bodies_hold_no_comments() {
+        let text =
+            "cat > c.yaml <<'EOF' # the file\nname: demo\n# not a step\nEOF\necho done # after";
+        assert_eq!(commented(text), ["# the file", "# after"]);
+        let text = "cat <<-END\n\t# body\n\tEND\n# after";
+        assert_eq!(commented(text), ["# after"]);
+        let text = "cat <<A <<\"B\"\n# a\nA\n# b\nB\n# c";
+        assert_eq!(commented(text), ["# c"]);
+        // A here-string is not one.
+        assert_eq!(commented("cat <<< x # c"), ["# c"]);
     }
 
     #[test]

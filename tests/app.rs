@@ -1,0 +1,412 @@
+// SPDX-FileCopyrightText: 2026 Frederic Ruget <fred@atlant.is> (GitHub: @douzebis)
+//
+// SPDX-License-Identifier: MIT
+
+//! teleprompt end to end (docs/specs/0001-teleprompt.md S3, S5, S6, S7,
+//! S12): the binary in a pseudo-terminal, its screen read back by a
+//! terminal emulator (`vt100`), keys typed as a presenter would. Against
+//! the Bash `TELEPROMPT_BASH` names.
+
+use std::os::fd::{AsRawFd, FromRawFd, OwnedFd};
+use std::os::unix::process::CommandExt;
+use std::path::PathBuf;
+use std::process::{Child, Command, Stdio};
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
+
+const LIMIT: Duration = Duration::from_secs(10);
+const ROWS: u16 = 24;
+const COLS: u16 = 80;
+
+/// teleprompt running in a terminal, as a presenter sees it.
+struct Screen {
+    master: Arc<OwnedFd>,
+    child: Child,
+    parser: Arc<Mutex<vt100::Parser>>,
+    dir: PathBuf,
+}
+
+impl Screen {
+    /// teleprompt on `deck` (written as `deck.sh` in a fresh directory,
+    /// which is also `HOME` and the working directory).
+    fn launch(name: &str, deck: &str, args: &[&str]) -> Screen {
+        let dir =
+            std::env::temp_dir().join(format!("teleprompt-app-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("deck.sh"), deck).unwrap();
+        let (mut master, mut slave) = (0, 0);
+        let mut ws = libc::winsize {
+            ws_row: ROWS,
+            ws_col: COLS,
+            ws_xpixel: 0,
+            ws_ypixel: 0,
+        };
+        // SAFETY: openpty fills in the two descriptors.
+        let rc = unsafe {
+            libc::openpty(
+                &mut master,
+                &mut slave,
+                std::ptr::null_mut(),
+                std::ptr::null_mut(),
+                &raw mut ws,
+            )
+        };
+        assert_eq!(rc, 0);
+        // SAFETY: openpty just created both; each is owned once.
+        let (master, slave) =
+            unsafe { (OwnedFd::from_raw_fd(master), OwnedFd::from_raw_fd(slave)) };
+        let slave_raw = slave.as_raw_fd();
+        let mut command = Command::new(env!("CARGO_BIN_EXE_teleprompt"));
+        command
+            .args(args)
+            .arg("deck.sh")
+            .current_dir(&dir)
+            .env("HOME", &dir)
+            .env("TERM", "xterm-256color")
+            .env("LC_ALL", "C.UTF-8")
+            .stdin(Stdio::from(slave.try_clone().unwrap()))
+            .stdout(Stdio::from(slave.try_clone().unwrap()))
+            .stderr(Stdio::from(slave));
+        // SAFETY: only async-signal-safe calls between fork and exec.
+        unsafe {
+            command.pre_exec(move || {
+                libc::setsid();
+                libc::ioctl(slave_raw, libc::TIOCSCTTY as _, 0);
+                Ok(())
+            });
+        }
+        let child = command.spawn().unwrap();
+        let master = Arc::new(master);
+        let parser = Arc::new(Mutex::new(vt100::Parser::new(
+            ROWS.try_into().unwrap(),
+            COLS.try_into().unwrap(),
+            0,
+        )));
+        let (fd, sink) = (master.clone(), parser.clone());
+        std::thread::spawn(move || {
+            let mut buf = [0u8; 4096];
+            loop {
+                // SAFETY: reads into a valid buffer from a descriptor kept
+                // alive by the Arc.
+                let n = unsafe { libc::read(fd.as_raw_fd(), buf.as_mut_ptr().cast(), buf.len()) };
+                if n <= 0 {
+                    break;
+                }
+                sink.lock().unwrap().process(&buf[..n as usize]);
+            }
+        });
+        Screen {
+            master,
+            child,
+            parser,
+            dir,
+        }
+    }
+
+    fn keys(&self, keys: &[u8]) {
+        // SAFETY: writes from a valid buffer to a valid descriptor.
+        unsafe { libc::write(self.master.as_raw_fd(), keys.as_ptr().cast(), keys.len()) };
+    }
+
+    /// The screen's rows, trailing spaces trimmed.
+    fn rows(&self) -> Vec<String> {
+        let parser = self.parser.lock().unwrap();
+        parser
+            .screen()
+            .rows(0, COLS)
+            .map(|r| r.trim_end().to_string())
+            .collect()
+    }
+
+    fn text(&self) -> String {
+        self.rows().join("\n")
+    }
+
+    /// Waits until `pred` holds of the screen's rows.
+    fn wait(&self, what: &str, pred: impl Fn(&[String]) -> bool) {
+        let deadline = Instant::now() + LIMIT;
+        while !pred(&self.rows()) {
+            assert!(
+                Instant::now() < deadline,
+                "never: {what}\nscreen:\n{}",
+                self.text()
+            );
+            std::thread::sleep(Duration::from_millis(10));
+        }
+    }
+
+    /// Waits until some row is exactly `row`.
+    fn wait_row(&self, row: &str) {
+        self.wait(row, |rows| rows.iter().any(|r| r == row));
+    }
+
+    /// Waits until the screen contains `text`.
+    fn wait_text(&self, text: &str) {
+        self.wait(text, |rows| rows.join("\n").contains(text));
+    }
+
+    /// The row the cursor is on.
+    fn cursor_row(&self) -> String {
+        let row = self.parser.lock().unwrap().screen().cursor_position().0;
+        self.rows()[row as usize].clone()
+    }
+
+    fn wait_cursor_row(&self, row: &str) {
+        let deadline = Instant::now() + LIMIT;
+        while self.cursor_row() != row {
+            assert!(
+                Instant::now() < deadline,
+                "cursor never on {row:?}\nscreen:\n{}",
+                self.text()
+            );
+            std::thread::sleep(Duration::from_millis(10));
+        }
+    }
+
+    /// Waits for teleprompt to exit; its status.
+    fn exit_code(&mut self) -> i32 {
+        let deadline = Instant::now() + LIMIT;
+        loop {
+            if let Some(status) = self.child.try_wait().unwrap() {
+                return status.code().unwrap_or(-1);
+            }
+            assert!(
+                Instant::now() < deadline,
+                "teleprompt didn't exit\nscreen:\n{}",
+                self.text()
+            );
+            std::thread::sleep(Duration::from_millis(10));
+        }
+    }
+
+    fn deck(&self) -> String {
+        std::fs::read_to_string(self.dir.join("deck.sh")).unwrap()
+    }
+}
+
+impl Drop for Screen {
+    fn drop(&mut self) {
+        let _ = self.child.kill();
+        let _ = self.child.wait();
+        let _ = std::fs::remove_dir_all(&self.dir);
+    }
+}
+
+const ENTER: &[u8] = b"\r";
+const CTRL_C: &[u8] = b"\x03";
+const CTRL_D: &[u8] = b"\x04";
+const CTRL_N: &[u8] = b"\x0e";
+const CTRL_P: &[u8] = b"\x10";
+const CTRL_S: &[u8] = b"\x13";
+
+#[test]
+fn a_deck_is_presented_command_by_command() {
+    let s = Screen::launch("present", "echo one\necho two\n", &[]);
+    s.wait_cursor_row("[deck:~ (1/2)]$ echo one");
+    s.keys(ENTER);
+    s.wait_row("one");
+    s.wait_cursor_row("[deck:~ (2/2)]$ echo two");
+    s.keys(ENTER);
+    s.wait_row("two");
+    s.wait_cursor_row("[deck:~ (end)]$");
+}
+
+#[test]
+fn edits_are_kept_and_ctrl_c_restores() {
+    let s = Screen::launch("edits", "echo one\necho two\n", &[]);
+    s.wait_cursor_row("[deck:~ (1/2)]$ echo one");
+    s.keys(b"X");
+    s.wait_cursor_row("[deck:~ (1/2)]$ echo oneX");
+    s.keys(CTRL_N);
+    s.wait_cursor_row("[deck:~ (2/2)]$ echo two");
+    s.keys(CTRL_P);
+    s.wait_cursor_row("[deck:~ (1/2)]$ echo oneX");
+    s.keys(CTRL_C);
+    s.wait_cursor_row("[deck:~ (1/2)]$ echo one");
+    // Unchanged: a reminder of how to quit.
+    s.keys(CTRL_C);
+    s.wait_text("Ctrl-D quits");
+}
+
+#[test]
+fn the_end_takes_a_typed_command() {
+    let s = Screen::launch("end", "echo one\n", &[]);
+    s.wait_cursor_row("[deck:~ (1/1)]$ echo one");
+    s.keys(ENTER);
+    s.wait_cursor_row("[deck:~ (end)]$");
+    s.keys(b"echo typed\r");
+    s.wait_row("typed");
+    s.wait_cursor_row("[deck:~ (end)]$");
+    // Ctrl-P goes back into the script.
+    s.keys(CTRL_P);
+    s.wait_cursor_row("[deck:~ (1/1)]$ echo one");
+}
+
+#[test]
+fn blank_and_comment_commands_send_nothing() {
+    let s = Screen::launch("inert", "false\n# --- part 2 ---\n\necho status=$?\n", &[]);
+    for _ in 0..4 {
+        s.keys(ENTER);
+    }
+    s.wait_row("status=1");
+}
+
+#[test]
+fn state_carries_over_and_the_prompt_follows_the_directory() {
+    let s = Screen::launch("cd", "mkdir -p sub && cd sub\nx=5\necho x=$x\n", &[]);
+    s.keys(ENTER);
+    s.wait_cursor_row("[deck:~/sub (2/3)]$ x=5");
+    s.keys(ENTER);
+    s.keys(ENTER);
+    s.wait_row("x=5");
+}
+
+#[test]
+fn a_failure_is_named() {
+    let s = Screen::launch("fail", "(exit 3)\n", &[]);
+    s.keys(ENTER);
+    s.wait_row("[exit 3]");
+}
+
+#[test]
+fn quitting_asks_and_ends() {
+    let mut s = Screen::launch("quit", "echo one\n", &[]);
+    s.wait_cursor_row("[deck:~ (1/1)]$ echo one");
+    s.keys(CTRL_D);
+    s.wait_text("Quit? (y/N)");
+    s.keys(b"y");
+    assert_eq!(s.exit_code(), 0);
+}
+
+#[test]
+fn quitting_with_changes_offers_to_save() {
+    let mut s = Screen::launch("unsaved", "echo one\n", &[]);
+    s.wait_cursor_row("[deck:~ (1/1)]$ echo one");
+    s.keys(b" two");
+    s.keys(CTRL_D);
+    s.wait_text("Save changes to deck.sh? (y)es, (n)o, (c)ancel");
+    s.keys(b"n");
+    assert_eq!(s.exit_code(), 0);
+    assert_eq!(s.deck(), "echo one\n");
+}
+
+#[test]
+fn ctrl_s_saves() {
+    let mut s = Screen::launch("save", "#!/bin/bash\necho one\necho two\n", &[]);
+    s.wait_cursor_row("[deck:~ (1/2)]$ echo one");
+    s.keys(b" uno");
+    s.keys(CTRL_S);
+    s.wait_text("saved deck.sh");
+    assert_eq!(s.deck(), "#!/bin/bash\necho one uno\necho two\n");
+    s.keys(CTRL_D);
+    s.wait_text("Quit? (y/N)");
+    s.keys(b"y");
+    assert_eq!(s.exit_code(), 0);
+}
+
+#[test]
+fn duplicate_delete_and_undo() {
+    let s = Screen::launch("dup", "echo one\necho two\n", &[]);
+    s.wait_cursor_row("[deck:~ (1/2)]$ echo one");
+    // F2: duplicate.
+    s.keys(b"\x1bOQ");
+    s.wait_cursor_row("[deck:~ (2/3)]$ echo one");
+    // F3: delete the copy.
+    s.keys(b"\x1bOR");
+    s.wait_cursor_row("[deck:~ (2/2)]$ echo two");
+    // Ctrl-X u: undo the delete.
+    s.keys(b"\x18u");
+    s.wait_cursor_row("[deck:~ (2/3)]$ echo one");
+}
+
+#[test]
+fn keys_left_unread_land_on_the_next_command() {
+    let s = Screen::launch("typeahead", "echo READY; sleep 0.5\necho next\n", &[]);
+    s.wait_cursor_row("[deck:~ (1/2)]$ echo READY; sleep 0.5");
+    s.keys(ENTER);
+    s.wait_row("READY");
+    s.keys(b"hello");
+    s.wait_cursor_row("[deck:~ (2/2)]$ echo nexthello");
+}
+
+#[test]
+fn background_output_is_printed_above_the_prompt() {
+    let s = Screen::launch("bg", "(sleep 0.3; echo BACKGROUND) &\necho next\n", &[]);
+    s.keys(ENTER);
+    s.wait_text("BACKGROUND");
+    s.wait_cursor_row("[deck:~ (2/2)]$ echo next");
+}
+
+#[test]
+fn moving_between_commands_leaves_no_residue() {
+    let long = format!("echo {}", "word ".repeat(40));
+    let deck = format!("{long}\nfor i in 1 2; do\n  echo $i\ndone\necho short\n");
+    // The multi-line command is a block in the file.
+    let deck = deck.replace(
+        "for i in 1 2; do\n  echo $i\ndone\n",
+        "#{\nfor i in 1 2; do\n  echo $i\ndone\n#}\n",
+    );
+    let s = Screen::launch("residue", &deck, &[]);
+    s.wait_text("word word");
+    s.keys(CTRL_N);
+    s.wait_text("for i in 1 2; do");
+    s.keys(CTRL_N);
+    s.wait_cursor_row("[deck:~ (3/3)]$ echo short");
+    // Nothing of the longer commands is left on screen.
+    let rows = s.rows();
+    let text = rows.join("\n");
+    assert!(!text.contains("word"), "{text}");
+    assert!(!text.contains("done"), "{text}");
+    s.keys(CTRL_P);
+    s.keys(CTRL_P);
+    s.wait_text("word word");
+    s.keys(CTRL_N);
+    s.keys(CTRL_N);
+    s.wait_cursor_row("[deck:~ (3/3)]$ echo short");
+    let text = s.text();
+    assert!(!text.contains("word") && !text.contains("done"), "{text}");
+}
+
+#[test]
+fn the_prompt_follows_a_count_that_gains_a_digit() {
+    let deck: String = (1..=9).map(|k| format!("echo {k}\n")).collect();
+    let s = Screen::launch("digits", &deck, &[]);
+    s.wait_cursor_row("[deck:~ (1/9)]$ echo 1");
+    s.keys(b"\x1bOQ");
+    s.wait_cursor_row("[deck:~ ( 2/10)]$ echo 1");
+    s.keys(CTRL_N);
+    s.wait_cursor_row("[deck:~ ( 3/10)]$ echo 2");
+}
+
+#[test]
+fn f1_prints_the_keys_above_the_prompt() {
+    let s = Screen::launch("help", "echo one\n", &[]);
+    s.wait_cursor_row("[deck:~ (1/1)]$ echo one");
+    s.keys(b"\x1bOP");
+    s.wait_text("F2/Ctrl-X d duplicate");
+    s.wait_cursor_row("[deck:~ (1/1)]$ echo one");
+}
+
+#[test]
+fn ctrl_x_enter_breaks_the_line() {
+    let s = Screen::launch("newline", "echo a\n", &[]);
+    s.wait_cursor_row("[deck:~ (1/1)]$ echo a");
+    s.keys(b"\x18\r");
+    s.keys(b"echo b");
+    s.wait_cursor_row("echo b");
+    s.keys(ENTER);
+    s.wait_row("a");
+    s.wait_row("b");
+}
+
+#[test]
+fn tab_completes_file_names() {
+    let s = Screen::launch("tab", "cat \n", &[]);
+    std::fs::write(s.dir.join("notes-unique.txt"), "NOTES\n").unwrap();
+    s.wait_cursor_row("[deck:~ (1/1)]$ cat");
+    s.keys(b"notes-u\t");
+    s.wait_cursor_row("[deck:~ (1/1)]$ cat notes-unique.txt");
+    s.keys(ENTER);
+    s.wait_row("NOTES");
+}

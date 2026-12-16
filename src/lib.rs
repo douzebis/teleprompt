@@ -6,9 +6,12 @@
 //! (docs/specs/0001-teleprompt.md). The binary parses its command line,
 //! and does nothing else yet.
 
+pub mod app;
 pub mod cli;
+pub mod editor;
 pub mod emergency;
 pub mod lexer;
 pub mod relay;
+pub mod save;
 pub mod script;
 pub mod session;

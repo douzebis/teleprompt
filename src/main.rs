@@ -4,15 +4,14 @@
 
 //! teleprompt: a scripted demo shell (docs/specs/0001-teleprompt.md).
 //!
-//! The command line is parsed (S1): `--help`, `--version`, the completion
-//! script and the man page work; the script is loaded (S2), its errors
-//! reported; presenting, checking and rehearsing it are not implemented
+//! The command line (S1), the script loaded (S2), then presented (S3 to
+//! S7, `app`). Checking, rehearsing and `--doctor` are not implemented
 //! yet.
 
 use std::path::Path;
 use std::process::ExitCode;
 
-use teleprompt::{cli, script};
+use teleprompt::{app, cli, script};
 
 fn main() -> ExitCode {
     cli::complete_if_requested();
@@ -30,20 +29,25 @@ fn main() -> ExitCode {
         print!("{}", cli::version_text());
         return ExitCode::SUCCESS;
     }
+    let Some(path) = cli.script.clone() else {
+        eprintln!("teleprompt: --doctor is not implemented yet (docs/specs/0001-teleprompt.md S9)");
+        return ExitCode::FAILURE;
+    };
     // S2: a script that can't be loaded stops teleprompt before anything
     // runs, with its line.
-    if let Some(path) = &cli.script {
-        let loaded = std::fs::read(path)
-            .map_err(|e| e.to_string())
-            .and_then(|bytes| script::parse(&bytes).map_err(|e| e.to_string()));
-        if let Err(e) = loaded {
+    let loaded = std::fs::read(&path)
+        .map_err(|e| e.to_string())
+        .and_then(|bytes| script::parse(&bytes).map_err(|e| e.to_string()));
+    let script = match loaded {
+        Ok(script) => script,
+        Err(e) => {
             eprintln!("teleprompt: {}: {e}", path.display());
             return ExitCode::FAILURE;
         }
+    };
+    if cli.mode.check || cli.mode.rehearse {
+        eprintln!("teleprompt: --check and --rehearse are not implemented yet (docs/specs/0001-teleprompt.md S10)");
+        return ExitCode::FAILURE;
     }
-    eprintln!(
-        "teleprompt {}: not implemented yet (docs/specs/0001-teleprompt.md)",
-        env!("CARGO_PKG_VERSION")
-    );
-    ExitCode::FAILURE
+    app::run(&cli, &path, script)
 }
