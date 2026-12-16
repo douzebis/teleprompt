@@ -642,7 +642,8 @@ no. Nothing is decided by a short timeout.
 - **Rust:** the declared `rust-version` is raised as the dependencies
   need (D2, D3); CI checks it with plain cargo.
 - **CI** (`.github/workflows/nix.yaml`): `nix-build -A ci` (rustfmt,
-  clippy with warnings denied, tests, REUSE, nixfmt, the package) on
+  clippy with warnings denied, the tests against Bash 5.1, 5.2 and 5.3
+  in one derivation, REUSE, nixfmt, the package) on
   Linux x86-64, Linux arm64 and macOS.
 - **Tests:**
   - **unit:** the script parser (continuations, blocks, fences, the

@@ -74,8 +74,6 @@ let
     }
   );
 
-  rustTests = crane.cargoTest (common // { cargoArtifacts = deps; });
-
   # The repository's files as git sees them, committed or not: .gitignore
   # applied (the sandbox has no .git for the tools to read it from), so
   # that build outputs such as target/ are not checked as sources.
@@ -125,6 +123,30 @@ let
   bash51 = bashAt "1" nixos2205.bashInteractive;
   bash52 = bashAt "2" nixos2311.bashInteractive;
   bash53 = bashAt "3" pkgs.bashInteractive;
+
+  # The tests, against each supported Bash in turn (spec 0001 S12): built
+  # once, run three times with TELEPROMPT_BASH set (crane's cargoTest,
+  # with its one run replaced).
+  rustTests = crane.mkCargoDerivation (
+    common
+    // {
+      cargoArtifacts = deps;
+      pnameSuffix = "-test";
+      doCheck = true;
+      nativeCheckInputs = [
+        bash51
+        bash52
+        bash53
+      ];
+      buildPhaseCargoCommand = "";
+      checkPhaseCargoCommand = ''
+        for bash in bash-5.1 bash-5.2 bash-5.3; do
+          echo "teleprompt's tests against $bash"
+          TELEPROMPT_BASH=$bash cargoWithProfile test --locked
+        done
+      '';
+    }
+  );
 
   # The staged nixpkgs recipe, called as nixpkgs calls it, built from this
   # tree: its crate sources, the dependencies vendored from Cargo.lock, and
