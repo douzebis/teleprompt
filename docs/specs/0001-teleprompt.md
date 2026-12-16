@@ -269,7 +269,7 @@ is not used, because macOS terminals don't send it by default.
      stopped message detects this and names the job. (A Ctrl-Z slightly
      earlier is simply lost, the child still ignoring SIGTSTP; a second
      press works.) Reports with the analysis are being prepared for
-     upstream (`teleprompt-research/fg-hang/`). An interactive Bash
+     upstream (`attic/fg-hang/`). An interactive Bash
      reading the terminal can also exit (status 130) after such a
      Ctrl-C, its next read failing; the session's Bash reads a pipe and
      survived it: 5,000 Ctrl-Cs aimed at the window on 5.3.9
@@ -303,7 +303,7 @@ is not used, because macOS terminals don't send it by default.
     text contains a line like `[9]` can't fake one. A job counts as
     current only while it lives (a terminated job stays in Bash's table
     until Bash reports it). The function is in
-    `teleprompt-research/fg-hang/stopped-jobs.bash`, tested on 5.1 and
+    `attic/fg-hang/stopped-jobs.bash`, tested on 5.1 and
     5.3 (no jobs, a running one, a stopped one with a fake `[9]` line,
     jobs just killed), and in the bug state itself on 5.3.9
     (`fgworkaround.py`, 2026-12-16: 1,159 trials, 3 bug states; each
@@ -336,7 +336,7 @@ is not used, because macOS terminals don't send it by default.
   - **Ctrl-Z then `fg`,** the hang the first research left open (once
     in 1,000 runs on 5.3): not a hang but item 7's second Bash bug, `fg`
     failing on a job that isn't current. Captured twice and explained
-    from Bash's source, 2026-12-16 (`teleprompt-research/fg-hang/`).
+    from Bash's source, 2026-12-16 (`attic/fg-hang/`).
 - **Liveness:** the session is known to have ended when `waitpid`
   reports Bash's exit, never by an end of file on a pipe (a background
   job may hold the pipe open).

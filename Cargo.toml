@@ -13,7 +13,7 @@ repository   = "https://github.com/douzebis/teleprompt"
 readme       = "README.md"
 keywords     = ["demo", "terminal", "presentation", "shell", "teleprompter"]
 categories   = ["command-line-utilities"]
-exclude      = ["/demo", "/docs", "/nixpkgs", "/.github", "/stash"]
+exclude      = ["/attic", "/demo", "/docs", "/nixpkgs", "/.github", "/stash"]
 
 [dependencies]
 libc = "0.2.191"

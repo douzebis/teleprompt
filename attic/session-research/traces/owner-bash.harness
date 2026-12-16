@@ -1,0 +1,6 @@
+1797366177.265270 report [(0, 0, '/tmp/nix-shell-87726-2621136530/claude-1000/-home-experiment-code-teleprompt/5508ad07-2ce6-4885-91d1-16777cde1cb8/scratchpad/session-research')]
+1797366177.265468 cmd-sent seq=1 "echo RU''NNING; sleep 100"
+1797366177.265696 pty-out b'RUNNING\r\n'
+1797366177.265712 key-write b'\x03'
+1797366177.265810 pty-out b'^C'
+1797366177.266347 pty-out b'\r\n'

@@ -1,0 +1,10 @@
+started 2026-12-16 15:39:50
+progress: 250 trials, 59 s, {'no-stop': 0, 'normal': 250, 'bug': 0}
+progress: 500 trials, 126 s, {'no-stop': 0, 'normal': 500, 'bug': 0}
+trial 555: bug state, workaround held: [('source /home/experiment/code/teleprompt-research/fg-hang/stopped-jobs.bash', 0, b''), ('stop', 148, '1 Ctrl-Z'), ('printf \'<%s>\\n\' "$(__tp_stopped_jobs)"', 0, b'<0 1>\r\n'), ('fg', 1, b'bash: fg: current: no such job\r\n'), ('fg %1', 130, b'sleep 100\r\n^C^C\r\n', '2 Ctrl-C')]
+progress: 750 trials, 188 s, {'no-stop': 0, 'normal': 749, 'bug': 1}
+progress: 1000 trials, 264 s, {'no-stop': 0, 'normal': 999, 'bug': 1}
+trial 1077: bug state, workaround held: [('source /home/experiment/code/teleprompt-research/fg-hang/stopped-jobs.bash', 0, b''), ('stop', 148, '1 Ctrl-Z'), ('printf \'<%s>\\n\' "$(__tp_stopped_jobs)"', 0, b'<0 1>\r\n'), ('fg', 1, b'bash: fg: current: no such job\r\n'), ('fg %1', 130, b'sleep 100\r\n^C^C\r\n', '2 Ctrl-C')]
+trial 1158: bug state, workaround held: [('source /home/experiment/code/teleprompt-research/fg-hang/stopped-jobs.bash', 0, b''), ('stop', 148, '1 Ctrl-Z'), ('printf \'<%s>\\n\' "$(__tp_stopped_jobs)"', 0, b'<0 1>\r\n'), ('fg', 1, b'bash: fg: current: no such job\r\n'), ('fg %1', 130, b'sleep 100\r\n^C^C\r\n', '2 Ctrl-C')]
+done: 1159 trials, 305 s, {'no-stop': 0, 'normal': 1156, 'bug': 3}
+exit 0

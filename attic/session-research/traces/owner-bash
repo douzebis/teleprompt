@@ -1,0 +1,53 @@
+341808 21:22:57.237208 execve("/nix/store/bp3vb652rrh4jnxpnzy33pgwhv6ihr7i-bash-interactive-5.3p9/bin/bash", ["bash", "--noprofile", "--noediting", "--rcfile", "/tmp/nix-shell-87726-2621136530/"..., "-i"], 0x7ffe4fd5da50 /* 145 vars */) = 0
+341808 21:22:57.239472 ioctl(2, TCGETS2, {c_iflag=ICRNL|IXON, c_oflag=NL0|CR0|TAB0|BS0|VT0|FF0|OPOST|ONLCR, c_cflag=B38400|CS8|CREAD, c_lflag=ISIG|ICANON|ECHO|ECHOE|ECHOK|IEXTEN|ECHOCTL|ECHOKE, ...}) = 0
+341808 21:22:57.239525 ioctl(255, TIOCGPGRP, [341804]) = 0
+341808 21:22:57.239547 setpgid(0, 341808) = 0
+341808 21:22:57.239574 ioctl(255, TIOCSPGRP, [341808]) = 0
+341808 21:22:57.239594 ioctl(255, TIOCGPGRP, [341808]) = 0
+341808 21:22:57.239616 ioctl(255, TCGETS2, {c_iflag=ICRNL|IXON, c_oflag=NL0|CR0|TAB0|BS0|VT0|FF0|OPOST|ONLCR, c_cflag=B38400|CS8|CREAD, c_lflag=ISIG|ICANON|ECHO|ECHOE|ECHOK|IEXTEN|ECHOCTL|ECHOKE, ...}) = 0
+341808 21:22:57.239638 ioctl(255, TIOCGWINSZ, {ws_row=24, ws_col=80, ws_xpixel=0, ws_ypixel=0}) = 0
+341808 21:22:57.240035 clone(child_stack=NULL, flags=CLONE_CHILD_CLEARTID|CLONE_CHILD_SETTID|SIGCHLD, child_tidptr=0x7fb0a6c73a10) = 341809
+341809 21:22:57.240943 execve("/nix/store/k46r1lm4irfsyir2rly9r2ha8ip17dwi-direnv-2.37.1/bin/direnv", ["/nix/store/k46r1lm4irfsyir2rly9r"..., "hook", "bash"], 0x637a9fe66230 /* 145 vars */) = 0
+341809 21:22:57.241956 clone(child_stack=0x1ac5f82d6000, flags=CLONE_VM|CLONE_FS|CLONE_FILES|CLONE_SIGHAND|CLONE_THREAD|CLONE_SYSVSEM|CLONE_SETTLS, tls=0x1ac5f8314090) = 341810
+341809 21:22:57.242040 clone(child_stack=0x1ac5f8330000, flags=CLONE_VM|CLONE_FS|CLONE_FILES|CLONE_SIGHAND|CLONE_THREAD|CLONE_SYSVSEM|CLONE_SETTLS, tls=0x1ac5f8314890) = 341811
+341809 21:22:57.242119 clone(child_stack=0x1ac5f832c000, flags=CLONE_VM|CLONE_FS|CLONE_FILES|CLONE_SIGHAND|CLONE_THREAD|CLONE_SYSVSEM|CLONE_SETTLS, tls=0x1ac5f8315090) = 341812
+341811 21:22:57.242275 clone(child_stack=0x1ac5f8398000, flags=CLONE_VM|CLONE_FS|CLONE_FILES|CLONE_SIGHAND|CLONE_THREAD|CLONE_SYSVSEM|CLONE_SETTLS, tls=0x1ac5f8380090) = 341813
+341810 21:22:57.243329 +++ exited with 0 +++
+341813 21:22:57.243340 +++ exited with 0 +++
+341812 21:22:57.243343 +++ exited with 0 +++
+341811 21:22:57.243558 +++ exited with 0 +++
+341809 21:22:57.243560 +++ exited with 0 +++
+341808 21:22:57.243563 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=341809, si_uid=1000, si_status=0, si_utime=0, si_stime=0} ---
+341808 21:22:57.243593 wait4(-1, [{WIFEXITED(s) && WEXITSTATUS(s) == 0}], WNOHANG, NULL) = 341809
+341808 21:22:57.243649 wait4(-1, 0x7ffd76157910, WNOHANG, NULL) = -1 ECHILD (No child processes)
+341808 21:22:57.243847 clone(child_stack=NULL, flags=CLONE_CHILD_CLEARTID|CLONE_CHILD_SETTID|SIGCHLD, child_tidptr=0x7fb0a6c73a10) = 341814
+341814 21:22:57.244995 +++ exited with 1 +++
+341808 21:22:57.245009 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=341814, si_uid=1000, si_status=1, si_utime=0, si_stime=0} ---
+341808 21:22:57.245030 wait4(-1, [{WIFEXITED(s) && WEXITSTATUS(s) == 1}], WNOHANG, NULL) = 341814
+341808 21:22:57.245057 wait4(-1, 0x7ffd76157490, WNOHANG, NULL) = -1 ECHILD (No child processes)
+341808 21:22:57.245219 clone(child_stack=NULL, flags=CLONE_CHILD_CLEARTID|CLONE_CHILD_SETTID|SIGCHLD, child_tidptr=0x7fb0a6c73a10) = 341815
+341815 21:22:57.246348 execve("/nix/store/833invqvsk7anqnqrki5hqncrcllj825-coreutils-9.11/bin/dircolors", ["/nix/store/833invqvsk7anqnqrki5h"..., "-b"], 0x637a9fe67da0 /* 145 vars */) = 0
+341808 21:22:57.247951 wait4(-1 <unfinished ...>
+341815 21:22:57.248031 +++ exited with 0 +++
+341808 21:22:57.248044 <... wait4 resumed>, [{WIFEXITED(s) && WEXITSTATUS(s) == 0}], 0, NULL) = 341815
+341808 21:22:57.248058 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=341815, si_uid=1000, si_status=0, si_utime=0, si_stime=0} ---
+341808 21:22:57.248071 wait4(-1, 0x7ffd76157c10, WNOHANG, NULL) = -1 ECHILD (No child processes)
+341808 21:22:57.260424 clone(child_stack=NULL, flags=CLONE_CHILD_CLEARTID|CLONE_CHILD_SETTID|SIGCHLD, child_tidptr=0x7fb0a6c73a10) = 341816
+341816 21:22:57.261334 +++ exited with 1 +++
+341808 21:22:57.261344 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=341816, si_uid=1000, si_status=1, si_utime=0, si_stime=0} ---
+341808 21:22:57.261376 wait4(-1, [{WIFEXITED(s) && WEXITSTATUS(s) == 1}], WNOHANG, NULL) = 341816
+341808 21:22:57.261408 wait4(-1, 0x7ffd761576d0, WNOHANG, NULL) = -1 ECHILD (No child processes)
+341808 21:22:57.262243 ioctl(1, TCGETS2, 0x7ffd76157240) = -1 ENOTTY (Inappropriate ioctl for device)
+341808 21:22:57.264954 ioctl(255, TCGETS2, {c_iflag=ICRNL|IXON, c_oflag=NL0|CR0|TAB0|BS0|VT0|FF0|OPOST|ONLCR, c_cflag=B38400|CS8|CREAD, c_lflag=ISIG|ICANON|ECHO|ECHOE|ECHOK|IEXTEN|ECHOCTL|ECHOKE, ...}) = 0
+341808 21:22:57.264991 ioctl(255, TIOCGWINSZ, {ws_row=24, ws_col=80, ws_xpixel=0, ws_ypixel=0}) = 0
+341808 21:22:57.265679 clone(child_stack=NULL, flags=CLONE_CHILD_CLEARTID|CLONE_CHILD_SETTID|SIGCHLD, child_tidptr=0x7fb0a6c73a10) = 341817
+341808 21:22:57.266055 setpgid(341817, 341817) = 0
+341817 21:22:57.266086 --- SIGINT {si_signo=SIGINT, si_code=SI_USER, si_pid=0, si_uid=0} ---
+341808 21:22:57.266106 --- SIGINT {si_signo=SIGINT, si_code=SI_KERNEL} ---
+341817 21:22:57.266153 setpgid(341817, 341817) = 0
+341817 21:22:57.266178 ioctl(255, TIOCSPGRP, [341817] <unfinished ...>
+341808 21:22:57.266189 ioctl(255, TIOCSPGRP, [341808] <unfinished ...>
+341817 21:22:57.266196 <... ioctl resumed>) = 0
+341808 21:22:57.266202 <... ioctl resumed>) = 0
+341808 21:22:57.266414 wait4(-1 <unfinished ...>
+341817 21:22:57.266420 execve("/nix/store/2gfxiwls9hbgwdwcy43mprchwsq36mg6-coreutils-9.11/bin/sleep", ["sleep", "100"], 0x637a9ff747a0 /* 145 vars */) = 0

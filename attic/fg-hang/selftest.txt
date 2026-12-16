@@ -1,0 +1,9 @@
+phase selftest, 0 presses, no report
+bash pid 643835, terminal foreground group 643844
+reports so far: []
+process tree (pid ppid pgid sid tpgid stat wchan args):
+ 643835  643834  643835  643835  643844 Ss   do_wait                  bash --noprofile --noediting --rcfile /home/experiment/code/teleprompt-research/fg-hang/rc_c.bash -i
+ 643844  643835  643844  643835  643844 S+   hrtimer_nanosleep        sleep 100
+  643835: State:S SigPnd:0000000000000000 ShdPnd:0000000000000000 SigBlk:0000000000010000 SigIgn:0000000000384004 SigCgt:000000004b813efb
+  643844: State:S SigPnd:0000000000000000 ShdPnd:0000000000000000 SigBlk:0000000000000000 SigIgn:0000000001000000 SigCgt:0000000000000000
+session output (last 600 bytes): b''

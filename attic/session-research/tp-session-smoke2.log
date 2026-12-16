@@ -1,0 +1,89 @@
+== candidate A
+  t1_declare         {'PASS': 3}
+  t1_local           {'PASS': 3}
+  t1_return          {'PASS': 3}
+  t1_break           {'FAIL': 3}  session ended (0) x3
+  t1_continue        {'FAIL': 3}  hang x3
+  t2_read            {'PASS': 3}
+  t2_cat             {'PASS': 3}
+  t2_not_pipe        {'PASS': 3}
+  t3_status          {'PASS': 3}
+  t3_lastarg         {'FAIL': 3}  $_ not carried over: b'L=echo foo bar\r\n' x3
+  t4_alias           {'PASS': 3}
+  t5_bang            {'PASS': 3}
+  t6_incomplete      {'PASS': 3}
+  t6_open_quote      {'PASS': 3}
+  t7_int_sleep       {'FAIL': 3}  session ended (-2) x3
+  t7_int_busy        {'FAIL': 3}  session ended (-2) x3
+  t7_int_loop_sleep  {'FAIL': 3}  session ended (-2) x3
+  t7_int_immediate   {'FAIL': 3}  session ended (-2) x3
+  t7_stop_fg         {'FAIL': 3}  session ended (148) x3
+  t7_ctrl_c_idle     {'FAIL': 3}  BrokenPipeError: [Errno 32] Broken pipe x3
+  t8_exit            {'PASS': 3}
+  x_heredoc          {'PASS': 3}
+  x_cd               {'PASS': 3}
+  x_background       {'PASS': 3}
+  x_exec_fd          {'PASS': 3}
+  x_exit_trap        {'PASS': 3}
+  x_unicode          {'PASS': 3}
+  x_set_e            {'session ends': 3}
+== candidate B
+  t1_declare         {'PASS': 3}
+  t1_local           {'PASS': 3}
+  t1_return          {'PASS': 3}
+  t1_break           {'FAIL': 3}  hang x3
+  t1_continue        {'PASS': 3}
+  t2_read            {'PASS': 3}
+  t2_cat             {'PASS': 3}
+  t2_not_pipe        {'PASS': 3}
+  t3_status          {'PASS': 3}
+  t3_lastarg         {'FAIL': 3}  $_ not carried over: b'L=echo foo bar\r\n' x3
+  t4_alias           {'PASS': 3}
+  t5_bang            {'PASS': 3}
+  t6_incomplete      {'PASS': 3}
+  t6_open_quote      {'PASS': 3}
+  t7_int_sleep       {'FAIL': 3}  hang x3
+  t7_int_busy        {'PASS': 3}
+  t7_int_loop_sleep  {'PASS': 3}
+  t7_int_immediate   {'PASS': 3}
+  t7_stop_fg         {'FAIL': 3}  hang x3
+  t7_ctrl_c_idle     {'PASS': 3}
+  t8_exit            {'PASS': 3}
+  x_heredoc          {'PASS': 3}
+  x_cd               {'PASS': 3}
+  x_background       {'PASS': 3}
+  x_exec_fd          {'PASS': 3}
+  x_exit_trap        {'PASS': 3}
+  x_unicode          {'PASS': 3}
+  x_set_e            {'session ends': 3}
+  presses needed: {('int_busy', 1): 3, ('int_immediate', 1): 3, ('int_loop_sleep', 1): 3}
+== candidate C
+  t1_declare         {'PASS': 3}
+  t1_local           {'PASS': 3}
+  t1_return          {'PASS': 3}
+  t1_break           {'PASS': 3}
+  t1_continue        {'PASS': 3}
+  t2_read            {'PASS': 3}
+  t2_cat             {'PASS': 3}
+  t2_not_pipe        {'PASS': 3}
+  t3_status          {'PASS': 3}
+  t3_lastarg         {'FAIL': 3}  $_ not carried over: b'L=echo foo bar\r\n' x3
+  t4_alias           {'PASS': 3}
+  t5_bang            {'PASS': 3}
+  t6_incomplete      {'PASS': 3}
+  t6_open_quote      {'PASS': 3}
+  t7_int_sleep       {'PASS': 3}
+  t7_int_busy        {'PASS': 3}
+  t7_int_loop_sleep  {'PASS': 3}
+  t7_int_immediate   {'PASS': 3}
+  t7_stop_fg         {'PASS': 3}
+  t7_ctrl_c_idle     {'PASS': 3}
+  t8_exit            {'PASS': 3}
+  x_heredoc          {'PASS': 3}
+  x_cd               {'PASS': 3}
+  x_background       {'PASS': 3}
+  x_exec_fd          {'PASS': 3}
+  x_exit_trap        {'PASS': 3}
+  x_unicode          {'PASS': 3}
+  x_set_e            {'session ends': 3}
+  presses needed: {('fg_int', 1): 3, ('int_busy', 1): 3, ('int_immediate', 1): 3, ('int_loop_sleep', 1): 3, ('int_sleep', 1): 2, ('int_sleep', 2): 1, ('stop', 1): 1, ('stop', 2): 2}

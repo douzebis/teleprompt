@@ -1,0 +1,59 @@
+== candidate A
+  t1_declare         {'PASS': 20}
+  t1_local           {'PASS': 20}
+  t1_return          {'PASS': 20}
+  t1_break           {'FAIL': 20}  session ended (0) x20
+  t1_continue        {'FAIL': 20}  hang x20
+  t2_read            {'PASS': 20}
+  t2_cat             {'PASS': 20}
+  t2_not_pipe        {'PASS': 20}
+  t3_status          {'PASS': 20}
+  t3_lastarg         {'FAIL': 20}  $_ not carried over: b'L=echo foo bar\r\n' x20
+  t4_alias           {'PASS': 20}
+  t5_bang            {'PASS': 20}
+  t6_incomplete      {'PASS': 20}
+  t6_open_quote      {'PASS': 20}
+  t7_int_sleep       {'FAIL': 20}  session ended (-2) x17; session ended (130) x3
+  t7_int_busy        {'FAIL': 20}  session ended (-2) x20
+  t7_int_loop_sleep  {'FAIL': 20}  session ended (-2) x19; session ended (130) x1
+  t7_int_immediate   {'FAIL': 20}  session ended (-2) x20
+  t7_stop_fg         {'FAIL': 20}  session ended (148) x20
+  t7_ctrl_c_idle     {'FAIL': 20}  BrokenPipeError: [Errno 32] Broken pipe x20
+  t8_exit            {'PASS': 20}
+  x_heredoc          {'PASS': 20}
+  x_cd               {'PASS': 20}
+  x_background       {'PASS': 20}
+  x_exec_fd          {'PASS': 20}
+  x_exit_trap        {'PASS': 20}
+  x_unicode          {'PASS': 20}
+  x_set_e            {'session ends': 20}
+== candidate B
+  t1_declare         {'PASS': 20}
+  t1_local           {'PASS': 20}
+  t1_return          {'PASS': 20}
+  t1_break           {'FAIL': 20}  hang x20
+  t1_continue        {'PASS': 20}
+  t2_read            {'PASS': 20}
+  t2_cat             {'PASS': 20}
+  t2_not_pipe        {'PASS': 20}
+  t3_status          {'PASS': 20}
+  t3_lastarg         {'FAIL': 20}  $_ not carried over: b'L=echo foo bar\r\n' x20
+  t4_alias           {'PASS': 20}
+  t5_bang            {'PASS': 20}
+  t6_incomplete      {'PASS': 20}
+  t6_open_quote      {'PASS': 20}
+  t7_int_sleep       {'PASS': 20}
+  t7_int_busy        {'PASS': 20}
+  t7_int_loop_sleep  {'PASS': 20}
+  t7_int_immediate   {'PASS': 18, 'FAIL': 2}  ValueError: invalid literal for int() with base 10: b'' x2
+  t7_stop_fg         {'FAIL': 20}  hang x20
+  t7_ctrl_c_idle     {'PASS': 20}
+  t8_exit            {'PASS': 12, 'FAIL': 8}  BrokenPipeError: [Errno 32] Broken pipe x7; hang x1
+  x_heredoc          {'FAIL': 20}  BrokenPipeError: [Errno 32] Broken pipe x20
+  x_cd               {'FAIL': 20}  BrokenPipeError: [Errno 32] Broken pipe x20
+  x_background       {'FAIL': 20}  BrokenPipeError: [Errno 32] Broken pipe x20
+  x_exec_fd          {'FAIL': 20}  BrokenPipeError: [Errno 32] Broken pipe x20
+  x_exit_trap        {'FAIL': 20}  BrokenPipeError: [Errno 32] Broken pipe x20
+  x_unicode          {'FAIL': 20}  BrokenPipeError: [Errno 32] Broken pipe x20
+  x_set_e            {'FAIL:BrokenPipeError: [Errno 32] Broken pipe': 20}
+  presses needed: {('int_busy', 1): 20, ('int_immediate', 1): 18, ('int_loop_sleep', 1): 20, ('int_sleep', 1): 19, ('int_sleep', 2): 1}

@@ -1,0 +1,30 @@
+== candidate C
+  t1_declare         {'PASS': 200}
+  t1_local           {'PASS': 200}
+  t1_return          {'PASS': 200}
+  t1_break           {'PASS': 200}
+  t1_continue        {'PASS': 200}
+  t2_read            {'PASS': 200}
+  t2_cat             {'PASS': 200}
+  t2_not_pipe        {'PASS': 200}
+  t3_status          {'PASS': 200}
+  t3_lastarg         {'FAIL': 200}  $_ not carried over: b'L=echo foo bar\r\n' x200
+  t4_alias           {'PASS': 200}
+  t5_bang            {'PASS': 200}
+  t6_incomplete      {'PASS': 200}
+  t6_open_quote      {'PASS': 200}
+  t7_int_sleep       {'PASS': 200}
+  t7_int_busy        {'PASS': 200}
+  t7_int_loop_sleep  {'PASS': 200}
+  t7_int_immediate   {'PASS': 177, 'FAIL': 23}  hang x23
+  t7_stop_fg         {'PASS': 200}
+  t7_ctrl_c_idle     {'PASS': 200}
+  t8_exit            {'PASS': 199, 'FAIL': 1}  hang x1
+  x_heredoc          {'PASS': 200}
+  x_cd               {'PASS': 200}
+  x_background       {'PASS': 200}
+  x_exec_fd          {'PASS': 200}
+  x_exit_trap        {'PASS': 200}
+  x_unicode          {'PASS': 200}
+  x_set_e            {'session ends': 200}
+  presses needed: {('fg_int', 1): 185, ('fg_int', 2): 15, ('int_busy', 1): 200, ('int_immediate', 1): 177, ('int_loop_sleep', 1): 192, ('int_loop_sleep', 2): 8, ('int_sleep', 1): 194, ('int_sleep', 2): 6, ('stop', 1): 42, ('stop', 2): 158}

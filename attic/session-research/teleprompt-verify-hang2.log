@@ -1,0 +1,2 @@
+bash: 42/100 hung after one Ctrl-C; terminal owned by {'bash': 1, 'sleep': 41}
+/nix/store/2q9dpzmdq1xf3fjq2g5y76x9hdy5say9-bash-5.1/bin/bash-5.1: 26/100 hung after one Ctrl-C; terminal owned by {'bash': 0, 'sleep': 26}

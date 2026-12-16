@@ -19,10 +19,14 @@ let
     sha256 = "sha256-e1idZdpnnHWuosI3KsBgAgrhMR05T2oqskXCmNzGPq0=";
   }) { inherit pkgs; };
 
-  # What Cargo reads, and the README (the crate's readme, a doctest later).
+  # What Cargo reads, and the README (the crate's readme, a doctest later);
+  # not the attic, whose research programs aren't part of the crate.
   src = pkgs.lib.cleanSourceWith {
     src = pkgs.lib.cleanSource ./.;
-    filter = path: type: crane.filterCargoSources path type || pkgs.lib.hasSuffix "/README.md" path;
+    filter =
+      path: type:
+      !(pkgs.lib.hasPrefix (toString ./attic) path)
+      && (crane.filterCargoSources path type || pkgs.lib.hasSuffix "/README.md" path);
   };
 
   version = (pkgs.lib.importTOML ./Cargo.toml).package.version;

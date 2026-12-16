@@ -1,0 +1,11 @@
+# SPDX-FileCopyrightText: 2026 Frederic Ruget <fred@atlant.is> (GitHub: @douzebis)
+#
+# SPDX-License-Identifier: MIT
+
+[package]
+name = "rl"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+rustyline = "19.0.0"

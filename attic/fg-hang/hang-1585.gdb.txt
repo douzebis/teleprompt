@@ -1,0 +1,21 @@
+[Thread debugging using libthread_db enabled]
+Using host libthread_db library "/nix/store/znb3q6g1ik34454j3vcjx824h1871asg-glibc-2.42-84/lib/libthread_db.so.1".
+0x00007c431449915e in __internal_syscall_cancel () from /nix/store/znb3q6g1ik34454j3vcjx824h1871asg-glibc-2.42-84/lib/libc.so.6
+#0  0x00007c431449915e in __internal_syscall_cancel () from /nix/store/znb3q6g1ik34454j3vcjx824h1871asg-glibc-2.42-84/lib/libc.so.6
+#1  0x00007c43144991a4 in __syscall_cancel () from /nix/store/znb3q6g1ik34454j3vcjx824h1871asg-glibc-2.42-84/lib/libc.so.6
+#2  0x00007c43145169fe in read () from /nix/store/znb3q6g1ik34454j3vcjx824h1871asg-glibc-2.42-84/lib/libc.so.6
+#3  0x000058c0c41fa4aa in getc_with_restart ()
+#4  0x000058c0c41a5bf9 in shell_getc ()
+#5  0x000058c0c41a9341 in read_token.constprop ()
+#6  0x000058c0c41aeb5b in yyparse ()
+#7  0x000058c0c41a2146 in parse_command ()
+#8  0x000058c0c41a233a in read_command ()
+#9  0x000058c0c41a2504 in reader_loop ()
+#10 0x000058c0c41a0b5a in main ()
+Signal        Stop	Print	Pass to program	Description
+SIGINT        Yes	Yes	No		Interrupt
+Signal        Stop	Print	Pass to program	Description
+SIGTSTP       Yes	Yes	Yes		Stopped (user)
+Signal        Stop	Print	Pass to program	Description
+SIGCHLD       No	No	Yes		Child status changed
+[Inferior 1 (process 771399) detached]

@@ -1,0 +1,11 @@
+phase fg_echo, 0 presses, no report
+bash pid 795163, terminal foreground group 795163
+reports so far: []
+steps (name, presses, report): [('stop', 1, (1, 148, '/home/experiment/code/teleprompt-research/fg-hang')), ('fg', 0, (2, 1, '/home/experiment/code/teleprompt-research/fg-hang'))]
+jobs -l, asked after the hang: "status 0; output b'[1]  795172 Stopped                    sleep 100\\r\\n'"
+process tree (pid ppid pgid sid tpgid stat wchan args):
+ 795163  783885  795163  795163  795163 Ss+  anon_pipe_read           bash --noprofile --noediting --rcfile /home/experiment/code/teleprompt-research/fg-hang/rc_c.bash -i
+ 795172  795163  795172  795163  795163 T    do_signal_stop           bash --noprofile --noediting --rcfile /home/experiment/code/teleprompt-research/fg-hang/rc_c.bash -i
+  795163: State:S SigPnd:0000000000000000 ShdPnd:0000000000000000 SigBlk:0000000000000000 SigIgn:0000000000384004 SigCgt:000000004b813efb
+  795172: State:T SigPnd:0000000000000000 ShdPnd:0000000000000000 SigBlk:0000000000000000 SigIgn:0000000000000004 SigCgt:000000004b813efb
+session output (last 600 bytes): b'[1]  795172 Stopped                    sleep 100\r\n'

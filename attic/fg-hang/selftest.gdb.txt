@@ -1,0 +1,25 @@
+[Thread debugging using libthread_db enabled]
+Using host libthread_db library "/nix/store/znb3q6g1ik34454j3vcjx824h1871asg-glibc-2.42-84/lib/libthread_db.so.1".
+0x000072278729915e in __internal_syscall_cancel () from /nix/store/znb3q6g1ik34454j3vcjx824h1871asg-glibc-2.42-84/lib/libc.so.6
+#0  0x000072278729915e in __internal_syscall_cancel () from /nix/store/znb3q6g1ik34454j3vcjx824h1871asg-glibc-2.42-84/lib/libc.so.6
+#1  0x00007227872991a4 in __syscall_cancel () from /nix/store/znb3q6g1ik34454j3vcjx824h1871asg-glibc-2.42-84/lib/libc.so.6
+#2  0x000072278730c7af in wait4 () from /nix/store/znb3q6g1ik34454j3vcjx824h1871asg-glibc-2.42-84/lib/libc.so.6
+#3  0x00005b3bc0f52008 in waitchld ()
+#4  0x00005b3bc0f53842 in wait_for ()
+#5  0x00005b3bc0f3c9a0 in execute_command_internal ()
+#6  0x00005b3bc0fa143a in parse_and_execute ()
+#7  0x00005b3bc0fa19b5 in evalstring ()
+#8  0x00005b3bc0f35c9a in execute_builtin ()
+#9  0x00005b3bc0f3ccbe in execute_command_internal ()
+#10 0x00005b3bc0f3f9d8 in execute_connection ()
+#11 0x00005b3bc0f39c2d in execute_command_internal ()
+#12 0x00005b3bc0f3d3b7 in execute_command ()
+#13 0x00005b3bc0f1f658 in reader_loop ()
+#14 0x00005b3bc0f1db5a in main ()
+Signal        Stop	Print	Pass to program	Description
+SIGINT        Yes	Yes	No		Interrupt
+Signal        Stop	Print	Pass to program	Description
+SIGTSTP       Yes	Yes	Yes		Stopped (user)
+Signal        Stop	Print	Pass to program	Description
+SIGCHLD       No	No	Yes		Child status changed
+[Inferior 1 (process 643835) detached]

@@ -1,0 +1,580 @@
+238727 20:06:05.911430 execve("/nix/store/bp3vb652rrh4jnxpnzy33pgwhv6ihr7i-bash-interactive-5.3p9/bin/bash", ["bash", "--noprofile", "--noediting", "--rcfile", "/tmp/nix-shell-87726-2621136530/"..., "-i"], 0x7ffc34162bf8 /* 145 vars */) = 0
+238727 20:06:05.912408 read(3, "\177ELF\2\1\1\0\0\0\0\0\0\0\0\0\3\0>\0\1\0\0\0\0\0\0\0\0\0\0\0"..., 832) = 832
+238727 20:06:05.912674 read(3, "\177ELF\2\1\1\0\0\0\0\0\0\0\0\0\3\0>\0\1\0\0\0\0\0\0\0\0\0\0\0"..., 832) = 832
+238727 20:06:05.912912 read(3, "\177ELF\2\1\1\0\0\0\0\0\0\0\0\0\3\0>\0\1\0\0\0\0\0\0\0\0\0\0\0"..., 832) = 832
+238727 20:06:05.913228 read(3, "\177ELF\2\1\1\0\0\0\0\0\0\0\0\0\3\0>\0\1\0\0\0\0\0\0\0\0\0\0\0"..., 832) = 832
+238727 20:06:05.913461 read(3, "\177ELF\2\1\1\3\0\0\0\0\0\0\0\0\3\0>\0\1\0\0\0@\264\2\0\0\0\0\0"..., 832) = 832
+238727 20:06:05.914954 rt_sigprocmask(SIG_BLOCK, NULL, [], 8) = 0
+238727 20:06:05.915046 rt_sigaction(SIGCHLD, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=SA_RESTORER|SA_RESTART, sa_restorer=0x7747296421a0}, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=0}, 8) = 0
+238727 20:06:05.915074 rt_sigaction(SIGCHLD, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=SA_RESTORER|SA_RESTART, sa_restorer=0x7747296421a0}, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=SA_RESTORER|SA_RESTART, sa_restorer=0x7747296421a0}, 8) = 0
+238727 20:06:05.915096 rt_sigaction(SIGINT, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=SA_RESTORER, sa_restorer=0x7747296421a0}, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=0}, 8) = 0
+238727 20:06:05.915117 rt_sigaction(SIGINT, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=SA_RESTORER, sa_restorer=0x7747296421a0}, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=SA_RESTORER, sa_restorer=0x7747296421a0}, 8) = 0
+238727 20:06:05.915138 rt_sigaction(SIGQUIT, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=SA_RESTORER, sa_restorer=0x7747296421a0}, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=0}, 8) = 0
+238727 20:06:05.915159 rt_sigaction(SIGQUIT, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=SA_RESTORER, sa_restorer=0x7747296421a0}, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=SA_RESTORER, sa_restorer=0x7747296421a0}, 8) = 0
+238727 20:06:05.915180 rt_sigaction(SIGTERM, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=SA_RESTORER, sa_restorer=0x7747296421a0}, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=0}, 8) = 0
+238727 20:06:05.915200 rt_sigaction(SIGTERM, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=SA_RESTORER, sa_restorer=0x7747296421a0}, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=SA_RESTORER, sa_restorer=0x7747296421a0}, 8) = 0
+238727 20:06:05.915239 rt_sigaction(SIGHUP, {sa_handler=0x63f003d9a7f0, sa_mask=[HUP INT ILL TRAP ABRT BUS FPE USR1 SEGV USR2 PIPE ALRM TERM XCPU XFSZ VTALRM SYS], sa_flags=SA_RESTORER, sa_restorer=0x7747296421a0}, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=0}, 8) = 0
+238727 20:06:05.915262 rt_sigaction(SIGINT, {sa_handler=0x63f003d9a7f0, sa_mask=[HUP INT ILL TRAP ABRT BUS FPE USR1 SEGV USR2 PIPE ALRM TERM XCPU XFSZ VTALRM SYS], sa_flags=SA_RESTORER, sa_restorer=0x7747296421a0}, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=SA_RESTORER, sa_restorer=0x7747296421a0}, 8) = 0
+238727 20:06:05.915283 rt_sigaction(SIGILL, {sa_handler=0x63f003d9a7f0, sa_mask=[HUP INT ILL TRAP ABRT BUS FPE USR1 SEGV USR2 PIPE ALRM TERM XCPU XFSZ VTALRM SYS], sa_flags=SA_RESTORER, sa_restorer=0x7747296421a0}, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=0}, 8) = 0
+238727 20:06:05.915304 rt_sigaction(SIGTRAP, {sa_handler=0x63f003d9a7f0, sa_mask=[HUP INT ILL TRAP ABRT BUS FPE USR1 SEGV USR2 PIPE ALRM TERM XCPU XFSZ VTALRM SYS], sa_flags=SA_RESTORER, sa_restorer=0x7747296421a0}, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=0}, 8) = 0
+238727 20:06:05.915325 rt_sigprocmask(SIG_BLOCK, ~[], [], 8) = 0
+238727 20:06:05.915347 rt_sigaction(SIGABRT, {sa_handler=0x63f003d9a7f0, sa_mask=[HUP INT ILL TRAP ABRT BUS FPE USR1 SEGV USR2 PIPE ALRM TERM XCPU XFSZ VTALRM SYS], sa_flags=SA_RESTORER, sa_restorer=0x7747296421a0}, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=0}, 8) = 0
+238727 20:06:05.915368 rt_sigprocmask(SIG_SETMASK, [], NULL, 8) = 0
+238727 20:06:05.915388 rt_sigaction(SIGFPE, {sa_handler=0x63f003d9a7f0, sa_mask=[HUP INT ILL TRAP ABRT BUS FPE USR1 SEGV USR2 PIPE ALRM TERM XCPU XFSZ VTALRM SYS], sa_flags=SA_RESTORER, sa_restorer=0x7747296421a0}, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=0}, 8) = 0
+238727 20:06:05.915413 rt_sigaction(SIGBUS, {sa_handler=0x63f003d9a7f0, sa_mask=[HUP INT ILL TRAP ABRT BUS FPE USR1 SEGV USR2 PIPE ALRM TERM XCPU XFSZ VTALRM SYS], sa_flags=SA_RESTORER, sa_restorer=0x7747296421a0}, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=0}, 8) = 0
+238727 20:06:05.915435 rt_sigaction(SIGSEGV, {sa_handler=0x63f003d9a7f0, sa_mask=[HUP INT ILL TRAP ABRT BUS FPE USR1 SEGV USR2 PIPE ALRM TERM XCPU XFSZ VTALRM SYS], sa_flags=SA_RESTORER, sa_restorer=0x7747296421a0}, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=0}, 8) = 0
+238727 20:06:05.915456 rt_sigaction(SIGSYS, {sa_handler=0x63f003d9a7f0, sa_mask=[HUP INT ILL TRAP ABRT BUS FPE USR1 SEGV USR2 PIPE ALRM TERM XCPU XFSZ VTALRM SYS], sa_flags=SA_RESTORER, sa_restorer=0x7747296421a0}, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=0}, 8) = 0
+238727 20:06:05.915477 rt_sigaction(SIGPIPE, {sa_handler=0x63f003d9a7f0, sa_mask=[HUP INT ILL TRAP ABRT BUS FPE USR1 SEGV USR2 PIPE ALRM TERM XCPU XFSZ VTALRM SYS], sa_flags=SA_RESTORER, sa_restorer=0x7747296421a0}, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=0}, 8) = 0
+238727 20:06:05.915498 rt_sigaction(SIGALRM, {sa_handler=0x63f003d9a7f0, sa_mask=[HUP INT ILL TRAP ABRT BUS FPE USR1 SEGV USR2 PIPE ALRM TERM XCPU XFSZ VTALRM SYS], sa_flags=SA_RESTORER, sa_restorer=0x7747296421a0}, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=0}, 8) = 0
+238727 20:06:05.915518 rt_sigaction(SIGTERM, {sa_handler=0x63f003d9a7f0, sa_mask=[HUP INT ILL TRAP ABRT BUS FPE USR1 SEGV USR2 PIPE ALRM TERM XCPU XFSZ VTALRM SYS], sa_flags=SA_RESTORER, sa_restorer=0x7747296421a0}, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=SA_RESTORER, sa_restorer=0x7747296421a0}, 8) = 0
+238727 20:06:05.915539 rt_sigaction(SIGXCPU, {sa_handler=0x63f003d9a7f0, sa_mask=[HUP INT ILL TRAP ABRT BUS FPE USR1 SEGV USR2 PIPE ALRM TERM XCPU XFSZ VTALRM SYS], sa_flags=SA_RESTORER, sa_restorer=0x7747296421a0}, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=0}, 8) = 0
+238727 20:06:05.915559 rt_sigaction(SIGXFSZ, {sa_handler=0x63f003d9a7f0, sa_mask=[HUP INT ILL TRAP ABRT BUS FPE USR1 SEGV USR2 PIPE ALRM TERM XCPU XFSZ VTALRM SYS], sa_flags=SA_RESTORER, sa_restorer=0x7747296421a0}, {sa_handler=SIG_IGN, sa_mask=[], sa_flags=0}, 8) = 0
+238727 20:06:05.915580 rt_sigaction(SIGVTALRM, {sa_handler=0x63f003d9a7f0, sa_mask=[HUP INT ILL TRAP ABRT BUS FPE USR1 SEGV USR2 PIPE ALRM TERM XCPU XFSZ VTALRM SYS], sa_flags=SA_RESTORER, sa_restorer=0x7747296421a0}, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=0}, 8) = 0
+238727 20:06:05.915601 rt_sigaction(SIGUSR1, {sa_handler=0x63f003d9a7f0, sa_mask=[HUP INT ILL TRAP ABRT BUS FPE USR1 SEGV USR2 PIPE ALRM TERM XCPU XFSZ VTALRM SYS], sa_flags=SA_RESTORER, sa_restorer=0x7747296421a0}, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=0}, 8) = 0
+238727 20:06:05.915622 rt_sigaction(SIGUSR2, {sa_handler=0x63f003d9a7f0, sa_mask=[HUP INT ILL TRAP ABRT BUS FPE USR1 SEGV USR2 PIPE ALRM TERM XCPU XFSZ VTALRM SYS], sa_flags=SA_RESTORER, sa_restorer=0x7747296421a0}, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=0}, 8) = 0
+238727 20:06:05.915643 rt_sigprocmask(SIG_BLOCK, NULL, [], 8) = 0
+238727 20:06:05.915664 rt_sigaction(SIGQUIT, {sa_handler=SIG_IGN, sa_mask=[], sa_flags=SA_RESTORER, sa_restorer=0x7747296421a0}, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=SA_RESTORER, sa_restorer=0x7747296421a0}, 8) = 0
+238727 20:06:05.915685 rt_sigaction(SIGINT, {sa_handler=0x63f003d9a330, sa_mask=[], sa_flags=SA_RESTORER, sa_restorer=0x7747296421a0}, {sa_handler=0x63f003d9a7f0, sa_mask=[HUP INT ILL TRAP ABRT BUS FPE USR1 SEGV USR2 PIPE ALRM TERM XCPU XFSZ VTALRM SYS], sa_flags=SA_RESTORER, sa_restorer=0x7747296421a0}, 8) = 0
+238727 20:06:05.915706 rt_sigaction(SIGTERM, {sa_handler=SIG_IGN, sa_mask=[], sa_flags=SA_RESTORER, sa_restorer=0x7747296421a0}, {sa_handler=0x63f003d9a7f0, sa_mask=[HUP INT ILL TRAP ABRT BUS FPE USR1 SEGV USR2 PIPE ALRM TERM XCPU XFSZ VTALRM SYS], sa_flags=SA_RESTORER, sa_restorer=0x7747296421a0}, 8) = 0
+238727 20:06:05.915726 rt_sigaction(SIGWINCH, {sa_handler=0x63f003d99c70, sa_mask=[], sa_flags=SA_RESTORER|SA_RESTART, sa_restorer=0x7747296421a0}, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=0}, 8) = 0
+238727 20:06:05.915749 rt_sigaction(SIGINT, {sa_handler=0x63f003d9a330, sa_mask=[], sa_flags=SA_RESTORER, sa_restorer=0x7747296421a0}, {sa_handler=0x63f003d9a330, sa_mask=[], sa_flags=SA_RESTORER, sa_restorer=0x7747296421a0}, 8) = 0
+238727 20:06:05.915775 rt_sigaction(SIGTSTP, {sa_handler=SIG_IGN, sa_mask=[], sa_flags=SA_RESTORER, sa_restorer=0x7747296421a0}, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=0}, 8) = 0
+238727 20:06:05.915797 rt_sigaction(SIGTTOU, {sa_handler=SIG_IGN, sa_mask=[], sa_flags=SA_RESTORER, sa_restorer=0x7747296421a0}, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=0}, 8) = 0
+238727 20:06:05.915821 rt_sigaction(SIGTTIN, {sa_handler=SIG_IGN, sa_mask=[], sa_flags=SA_RESTORER, sa_restorer=0x7747296421a0}, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=0}, 8) = 0
+238727 20:06:05.916307 read(3, "\2\0\0\0\1\0\0\0\v\0\0\0\2\0\0\0\350\3\0\0d\0\0\0\1\0\0\0\21\0\0\0"..., 36) = 36
+238727 20:06:05.916330 read(3, "experiment\0x\0\0/home/experiment\0/"..., 63) = 63
+238727 20:06:05.917206 ioctl(2, TCGETS2, {c_iflag=ICRNL|IXON, c_oflag=NL0|CR0|TAB0|BS0|VT0|FF0|OPOST|ONLCR, c_cflag=B38400|CS8|CREAD, c_lflag=ISIG|ICANON|ECHO|ECHOE|ECHOK|IEXTEN|ECHOCTL|ECHOKE, ...}) = 0
+238727 20:06:05.917326 ioctl(255, TIOCGPGRP, [238725]) = 0
+238727 20:06:05.917363 setpgid(0, 238727) = 0
+238727 20:06:05.917384 rt_sigprocmask(SIG_BLOCK, [CHLD TSTP TTIN TTOU], [], 8) = 0
+238727 20:06:05.917405 ioctl(255, TIOCSPGRP, [238727]) = 0
+238727 20:06:05.917425 rt_sigprocmask(SIG_SETMASK, [], NULL, 8) = 0
+238727 20:06:05.917444 ioctl(255, TIOCGPGRP, [238727]) = 0
+238727 20:06:05.917479 rt_sigaction(SIGCHLD, {sa_handler=0x63f003d72de0, sa_mask=[], sa_flags=SA_RESTORER|SA_RESTART, sa_restorer=0x7747296421a0}, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=SA_RESTORER|SA_RESTART, sa_restorer=0x7747296421a0}, 8) = 0
+238727 20:06:05.917501 ioctl(255, TCGETS2, {c_iflag=ICRNL|IXON, c_oflag=NL0|CR0|TAB0|BS0|VT0|FF0|OPOST|ONLCR, c_cflag=B38400|CS8|CREAD, c_lflag=ISIG|ICANON|ECHO|ECHOE|ECHOK|IEXTEN|ECHOCTL|ECHOKE, ...}) = 0
+238727 20:06:05.917522 ioctl(255, TIOCGWINSZ, {ws_row=24, ws_col=80, ws_xpixel=0, ws_ypixel=0}) = 0
+238727 20:06:05.917596 rt_sigprocmask(SIG_BLOCK, NULL, [], 8) = 0
+238727 20:06:05.917662 read(3, "# /etc/bashrc: DO NOT EDIT -- th"..., 2231) = 2231
+238727 20:06:05.917717 rt_sigprocmask(SIG_BLOCK, NULL, [], 8) = 0
+238727 20:06:05.917944 rt_sigprocmask(SIG_BLOCK, NULL, [], 8) = 0
+238727 20:06:05.917982 rt_sigprocmask(SIG_BLOCK, NULL, [], 8) = 0
+238727 20:06:05.918134 rt_sigprocmask(SIG_BLOCK, [CHLD], [], 8) = 0
+238727 20:06:05.918154 rt_sigprocmask(SIG_SETMASK, [], NULL, 8) = 0
+238727 20:06:05.918174 rt_sigprocmask(SIG_BLOCK, NULL, [], 8) = 0
+238727 20:06:05.918192 rt_sigprocmask(SIG_BLOCK, [INT TERM CHLD], [], 8) = 0
+238727 20:06:05.918213 rt_sigaction(SIGTERM, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=SA_RESTORER, sa_restorer=0x7747296421a0}, {sa_handler=SIG_IGN, sa_mask=[], sa_flags=SA_RESTORER, sa_restorer=0x7747296421a0}, 8) = 0
+238727 20:06:05.918239 rt_sigprocmask(SIG_BLOCK, ~[], [INT TERM CHLD], 8) = 0
+238727 20:06:05.918260 clone(child_stack=NULL, flags=CLONE_CHILD_CLEARTID|CLONE_CHILD_SETTID|SIGCHLD, child_tidptr=0x77472983ca10) = 238728
+238727 20:06:05.918451 rt_sigprocmask(SIG_SETMASK, [INT TERM CHLD], NULL, 8) = 0
+238727 20:06:05.918476 rt_sigaction(SIGTERM, {sa_handler=SIG_IGN, sa_mask=[], sa_flags=SA_RESTORER, sa_restorer=0x7747296421a0} <unfinished ...>
+238728 20:06:05.918481 rt_sigprocmask(SIG_SETMASK, [INT TERM CHLD] <unfinished ...>
+238727 20:06:05.918486 <... rt_sigaction resumed>, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=SA_RESTORER, sa_restorer=0x7747296421a0}, 8) = 0
+238728 20:06:05.918492 <... rt_sigprocmask resumed>, NULL, 8) = 0
+238727 20:06:05.918525 rt_sigprocmask(SIG_SETMASK, [], NULL, 8) = 0
+238727 20:06:05.918547 rt_sigaction(SIGCHLD, {sa_handler=0x63f003d72de0, sa_mask=[], sa_flags=SA_RESTORER|SA_RESTART, sa_restorer=0x7747296421a0} <unfinished ...>
+238728 20:06:05.918555 rt_sigprocmask(SIG_SETMASK, [] <unfinished ...>
+238727 20:06:05.918561 <... rt_sigaction resumed>, {sa_handler=0x63f003d72de0, sa_mask=[], sa_flags=SA_RESTORER|SA_RESTART, sa_restorer=0x7747296421a0}, 8) = 0
+238728 20:06:05.918566 <... rt_sigprocmask resumed>, NULL, 8) = 0
+238728 20:06:05.918579 rt_sigaction(SIGTSTP, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=SA_RESTORER, sa_restorer=0x7747296421a0} <unfinished ...>
+238727 20:06:05.918590 rt_sigprocmask(SIG_BLOCK, [INT] <unfinished ...>
+238728 20:06:05.918595 <... rt_sigaction resumed>, {sa_handler=SIG_IGN, sa_mask=[], sa_flags=SA_RESTORER, sa_restorer=0x7747296421a0}, 8) = 0
+238727 20:06:05.918600 <... rt_sigprocmask resumed>, [], 8) = 0
+238728 20:06:05.918605 rt_sigaction(SIGTTIN, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=SA_RESTORER, sa_restorer=0x7747296421a0}, {sa_handler=SIG_IGN, sa_mask=[], sa_flags=SA_RESTORER, sa_restorer=0x7747296421a0}, 8) = 0
+238727 20:06:05.918620 read(3 <unfinished ...>
+238728 20:06:05.918624 rt_sigaction(SIGTTOU, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=SA_RESTORER, sa_restorer=0x7747296421a0}, {sa_handler=SIG_IGN, sa_mask=[], sa_flags=SA_RESTORER, sa_restorer=0x7747296421a0}, 8) = 0
+238728 20:06:05.918657 rt_sigaction(SIGINT, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=SA_RESTORER, sa_restorer=0x7747296421a0}, {sa_handler=0x63f003d9a330, sa_mask=[], sa_flags=SA_RESTORER, sa_restorer=0x7747296421a0}, 8) = 0
+238728 20:06:05.918677 rt_sigaction(SIGQUIT, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=SA_RESTORER, sa_restorer=0x7747296421a0}, {sa_handler=SIG_IGN, sa_mask=[], sa_flags=SA_RESTORER, sa_restorer=0x7747296421a0}, 8) = 0
+238728 20:06:05.918697 rt_sigaction(SIGTERM, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=SA_RESTORER, sa_restorer=0x7747296421a0}, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=SA_RESTORER, sa_restorer=0x7747296421a0}, 8) = 0
+238728 20:06:05.918717 rt_sigaction(SIGCHLD, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=SA_RESTORER|SA_RESTART, sa_restorer=0x7747296421a0}, {sa_handler=0x63f003d72de0, sa_mask=[], sa_flags=SA_RESTORER|SA_RESTART, sa_restorer=0x7747296421a0}, 8) = 0
+238728 20:06:05.918737 rt_sigaction(SIGCHLD, {sa_handler=0x63f003d72de0, sa_mask=[], sa_flags=SA_RESTORER|SA_RESTART, sa_restorer=0x7747296421a0}, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=SA_RESTORER|SA_RESTART, sa_restorer=0x7747296421a0}, 8) = 0
+238728 20:06:05.918774 rt_sigaction(SIGINT, {sa_handler=0x63f003d9a7f0, sa_mask=[], sa_flags=SA_RESTORER, sa_restorer=0x7747296421a0}, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=SA_RESTORER, sa_restorer=0x7747296421a0}, 8) = 0
+238728 20:06:05.918902 rt_sigprocmask(SIG_BLOCK, NULL, [], 8) = 0
+238728 20:06:05.919071 rt_sigaction(SIGHUP, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=SA_RESTORER, sa_restorer=0x7747296421a0}, NULL, 8) = 0
+238728 20:06:05.919092 rt_sigaction(SIGILL, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=SA_RESTORER, sa_restorer=0x7747296421a0}, NULL, 8) = 0
+238728 20:06:05.919111 rt_sigaction(SIGTRAP, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=SA_RESTORER, sa_restorer=0x7747296421a0}, NULL, 8) = 0
+238728 20:06:05.919129 rt_sigprocmask(SIG_BLOCK, ~[], [], 8) = 0
+238728 20:06:05.919151 rt_sigaction(SIGABRT, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=SA_RESTORER, sa_restorer=0x7747296421a0}, NULL, 8) = 0
+238728 20:06:05.919170 rt_sigprocmask(SIG_SETMASK, [], NULL, 8) = 0
+238728 20:06:05.919189 rt_sigaction(SIGFPE, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=SA_RESTORER, sa_restorer=0x7747296421a0}, NULL, 8) = 0
+238728 20:06:05.919207 rt_sigaction(SIGBUS, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=SA_RESTORER, sa_restorer=0x7747296421a0}, NULL, 8) = 0
+238728 20:06:05.919226 rt_sigaction(SIGSEGV, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=SA_RESTORER, sa_restorer=0x7747296421a0}, NULL, 8) = 0
+238728 20:06:05.919244 rt_sigaction(SIGSYS, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=SA_RESTORER, sa_restorer=0x7747296421a0}, NULL, 8) = 0
+238728 20:06:05.919263 rt_sigaction(SIGPIPE, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=SA_RESTORER, sa_restorer=0x7747296421a0}, NULL, 8) = 0
+238728 20:06:05.919282 rt_sigaction(SIGALRM, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=SA_RESTORER, sa_restorer=0x7747296421a0}, NULL, 8) = 0
+238728 20:06:05.919303 rt_sigaction(SIGXCPU, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=SA_RESTORER, sa_restorer=0x7747296421a0}, NULL, 8) = 0
+238728 20:06:05.919323 rt_sigaction(SIGXFSZ, {sa_handler=SIG_IGN, sa_mask=[], sa_flags=SA_RESTORER, sa_restorer=0x7747296421a0}, NULL, 8) = 0
+238728 20:06:05.919341 rt_sigaction(SIGVTALRM, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=SA_RESTORER, sa_restorer=0x7747296421a0}, NULL, 8) = 0
+238728 20:06:05.919360 rt_sigaction(SIGUSR1, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=SA_RESTORER, sa_restorer=0x7747296421a0}, NULL, 8) = 0
+238728 20:06:05.919379 rt_sigaction(SIGUSR2, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=SA_RESTORER, sa_restorer=0x7747296421a0}, NULL, 8) = 0
+238728 20:06:05.919399 rt_sigaction(SIGINT, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=SA_RESTORER, sa_restorer=0x7747296421a0}, {sa_handler=0x63f003d9a7f0, sa_mask=[], sa_flags=SA_RESTORER, sa_restorer=0x7747296421a0}, 8) = 0
+238728 20:06:05.919419 rt_sigaction(SIGQUIT, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=SA_RESTORER, sa_restorer=0x7747296421a0}, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=SA_RESTORER, sa_restorer=0x7747296421a0}, 8) = 0
+238728 20:06:05.919439 rt_sigaction(SIGTERM, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=SA_RESTORER, sa_restorer=0x7747296421a0}, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=SA_RESTORER, sa_restorer=0x7747296421a0}, 8) = 0
+238728 20:06:05.919458 rt_sigaction(SIGCHLD, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=SA_RESTORER|SA_RESTART, sa_restorer=0x7747296421a0}, {sa_handler=0x63f003d72de0, sa_mask=[], sa_flags=SA_RESTORER|SA_RESTART, sa_restorer=0x7747296421a0}, 8) = 0
+238728 20:06:05.919480 execve("/nix/store/k46r1lm4irfsyir2rly9r2ha8ip17dwi-direnv-2.37.1/bin/direnv", ["/nix/store/k46r1lm4irfsyir2rly9r"..., "hook", "bash"], 0x63f01d413230 /* 145 vars */) = 0
+238728 20:06:05.919853 read(3, "2097152\n", 20) = 8
+238728 20:06:05.920667 rt_sigprocmask(SIG_SETMASK, NULL, [], 8) = 0
+238728 20:06:05.920945 read(3, "0::/user.slice/user-1000.slice/s"..., 65536) = 47
+238728 20:06:05.920977 read(3, "", 65536) = 0
+238728 20:06:05.921033 read(3, "62 1 253:1 / / rw,relatime share"..., 65536) = 2668
+238728 20:06:05.921356 sigaltstack(NULL, {ss_sp=NULL, ss_flags=SS_DISABLE, ss_size=0}) = 0
+238728 20:06:05.921381 sigaltstack({ss_sp=0x380680ea4000, ss_flags=0, ss_size=32768}, NULL) = 0
+238728 20:06:05.921401 rt_sigprocmask(SIG_SETMASK, [], NULL, 8) = 0
+238728 20:06:05.921434 rt_sigaction(SIGHUP, NULL, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=0}, 8) = 0
+238728 20:06:05.921453 rt_sigaction(SIGHUP, {sa_handler=0x490b40, sa_mask=~[], sa_flags=SA_RESTORER|SA_ONSTACK|SA_RESTART|SA_SIGINFO, sa_restorer=0x490c80}, NULL, 8) = 0
+238728 20:06:05.921472 rt_sigaction(SIGINT, NULL, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=0}, 8) = 0
+238728 20:06:05.921491 rt_sigaction(SIGINT, {sa_handler=0x490b40, sa_mask=~[], sa_flags=SA_RESTORER|SA_ONSTACK|SA_RESTART|SA_SIGINFO, sa_restorer=0x490c80}, NULL, 8) = 0
+238728 20:06:05.921510 rt_sigaction(SIGQUIT, NULL, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=0}, 8) = 0
+238728 20:06:05.921528 rt_sigaction(SIGQUIT, {sa_handler=0x490b40, sa_mask=~[], sa_flags=SA_RESTORER|SA_ONSTACK|SA_RESTART|SA_SIGINFO, sa_restorer=0x490c80}, NULL, 8) = 0
+238728 20:06:05.921546 rt_sigaction(SIGILL, NULL, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=0}, 8) = 0
+238728 20:06:05.921565 rt_sigaction(SIGILL, {sa_handler=0x490b40, sa_mask=~[], sa_flags=SA_RESTORER|SA_ONSTACK|SA_RESTART|SA_SIGINFO, sa_restorer=0x490c80}, NULL, 8) = 0
+238728 20:06:05.921583 rt_sigaction(SIGTRAP, NULL, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=0}, 8) = 0
+238728 20:06:05.921601 rt_sigaction(SIGTRAP, {sa_handler=0x490b40, sa_mask=~[], sa_flags=SA_RESTORER|SA_ONSTACK|SA_RESTART|SA_SIGINFO, sa_restorer=0x490c80}, NULL, 8) = 0
+238728 20:06:05.921620 rt_sigaction(SIGABRT, NULL, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=0}, 8) = 0
+238728 20:06:05.921638 rt_sigaction(SIGABRT, {sa_handler=0x490b40, sa_mask=~[], sa_flags=SA_RESTORER|SA_ONSTACK|SA_RESTART|SA_SIGINFO, sa_restorer=0x490c80}, NULL, 8) = 0
+238728 20:06:05.921659 rt_sigaction(SIGBUS, NULL, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=0}, 8) = 0
+238728 20:06:05.921678 rt_sigaction(SIGBUS, {sa_handler=0x490b40, sa_mask=~[], sa_flags=SA_RESTORER|SA_ONSTACK|SA_RESTART|SA_SIGINFO, sa_restorer=0x490c80}, NULL, 8) = 0
+238728 20:06:05.921696 rt_sigaction(SIGFPE, NULL, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=0}, 8) = 0
+238728 20:06:05.921714 rt_sigaction(SIGFPE, {sa_handler=0x490b40, sa_mask=~[], sa_flags=SA_RESTORER|SA_ONSTACK|SA_RESTART|SA_SIGINFO, sa_restorer=0x490c80}, NULL, 8) = 0
+238728 20:06:05.921733 rt_sigaction(SIGUSR1, NULL, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=0}, 8) = 0
+238728 20:06:05.921751 rt_sigaction(SIGUSR1, {sa_handler=0x490b40, sa_mask=~[], sa_flags=SA_RESTORER|SA_ONSTACK|SA_RESTART|SA_SIGINFO, sa_restorer=0x490c80}, NULL, 8) = 0
+238728 20:06:05.921776 rt_sigaction(SIGSEGV, NULL, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=0}, 8) = 0
+238728 20:06:05.921795 rt_sigaction(SIGSEGV, {sa_handler=0x490b40, sa_mask=~[], sa_flags=SA_RESTORER|SA_ONSTACK|SA_RESTART|SA_SIGINFO, sa_restorer=0x490c80}, NULL, 8) = 0
+238728 20:06:05.921818 rt_sigaction(SIGUSR2, NULL, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=0}, 8) = 0
+238728 20:06:05.921838 rt_sigaction(SIGUSR2, {sa_handler=0x490b40, sa_mask=~[], sa_flags=SA_RESTORER|SA_ONSTACK|SA_RESTART|SA_SIGINFO, sa_restorer=0x490c80}, NULL, 8) = 0
+238728 20:06:05.921857 rt_sigaction(SIGPIPE, NULL, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=0}, 8) = 0
+238728 20:06:05.921876 rt_sigaction(SIGPIPE, {sa_handler=0x490b40, sa_mask=~[], sa_flags=SA_RESTORER|SA_ONSTACK|SA_RESTART|SA_SIGINFO, sa_restorer=0x490c80}, NULL, 8) = 0
+238728 20:06:05.921894 rt_sigaction(SIGALRM, NULL, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=0}, 8) = 0
+238728 20:06:05.921913 rt_sigaction(SIGALRM, {sa_handler=0x490b40, sa_mask=~[], sa_flags=SA_RESTORER|SA_ONSTACK|SA_RESTART|SA_SIGINFO, sa_restorer=0x490c80}, NULL, 8) = 0
+238728 20:06:05.921931 rt_sigaction(SIGTERM, NULL, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=0}, 8) = 0
+238728 20:06:05.921950 rt_sigaction(SIGTERM, {sa_handler=0x490b40, sa_mask=~[], sa_flags=SA_RESTORER|SA_ONSTACK|SA_RESTART|SA_SIGINFO, sa_restorer=0x490c80}, NULL, 8) = 0
+238728 20:06:05.921968 rt_sigaction(SIGSTKFLT, NULL, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=0}, 8) = 0
+238728 20:06:05.921987 rt_sigaction(SIGSTKFLT, {sa_handler=0x490b40, sa_mask=~[], sa_flags=SA_RESTORER|SA_ONSTACK|SA_RESTART|SA_SIGINFO, sa_restorer=0x490c80}, NULL, 8) = 0
+238728 20:06:05.922006 rt_sigaction(SIGCHLD, NULL, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=0}, 8) = 0
+238728 20:06:05.922024 rt_sigaction(SIGCHLD, {sa_handler=0x490b40, sa_mask=~[], sa_flags=SA_RESTORER|SA_ONSTACK|SA_RESTART|SA_SIGINFO, sa_restorer=0x490c80}, NULL, 8) = 0
+238728 20:06:05.922043 rt_sigaction(SIGURG, NULL, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=0}, 8) = 0
+238728 20:06:05.922061 rt_sigaction(SIGURG, {sa_handler=0x490b40, sa_mask=~[], sa_flags=SA_RESTORER|SA_ONSTACK|SA_RESTART|SA_SIGINFO, sa_restorer=0x490c80}, NULL, 8) = 0
+238728 20:06:05.922080 rt_sigaction(SIGXCPU, NULL, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=0}, 8) = 0
+238728 20:06:05.922099 rt_sigaction(SIGXCPU, {sa_handler=0x490b40, sa_mask=~[], sa_flags=SA_RESTORER|SA_ONSTACK|SA_RESTART|SA_SIGINFO, sa_restorer=0x490c80}, NULL, 8) = 0
+238728 20:06:05.922117 rt_sigaction(SIGXFSZ, NULL, {sa_handler=SIG_IGN, sa_mask=[], sa_flags=0}, 8) = 0
+238728 20:06:05.922135 rt_sigaction(SIGXFSZ, {sa_handler=0x490b40, sa_mask=~[], sa_flags=SA_RESTORER|SA_ONSTACK|SA_RESTART|SA_SIGINFO, sa_restorer=0x490c80}, NULL, 8) = 0
+238728 20:06:05.922155 rt_sigaction(SIGVTALRM, NULL, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=0}, 8) = 0
+238728 20:06:05.922173 rt_sigaction(SIGVTALRM, {sa_handler=0x490b40, sa_mask=~[], sa_flags=SA_RESTORER|SA_ONSTACK|SA_RESTART|SA_SIGINFO, sa_restorer=0x490c80}, NULL, 8) = 0
+238728 20:06:05.922192 rt_sigaction(SIGPROF, NULL, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=0}, 8) = 0
+238728 20:06:05.922210 rt_sigaction(SIGPROF, {sa_handler=0x490b40, sa_mask=~[], sa_flags=SA_RESTORER|SA_ONSTACK|SA_RESTART|SA_SIGINFO, sa_restorer=0x490c80}, NULL, 8) = 0
+238728 20:06:05.922230 rt_sigaction(SIGWINCH, NULL, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=0}, 8) = 0
+238728 20:06:05.922249 rt_sigaction(SIGWINCH, {sa_handler=0x490b40, sa_mask=~[], sa_flags=SA_RESTORER|SA_ONSTACK|SA_RESTART|SA_SIGINFO, sa_restorer=0x490c80}, NULL, 8) = 0
+238728 20:06:05.922267 rt_sigaction(SIGIO, NULL, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=0}, 8) = 0
+238728 20:06:05.922285 rt_sigaction(SIGIO, {sa_handler=0x490b40, sa_mask=~[], sa_flags=SA_RESTORER|SA_ONSTACK|SA_RESTART|SA_SIGINFO, sa_restorer=0x490c80}, NULL, 8) = 0
+238728 20:06:05.922304 rt_sigaction(SIGPWR, NULL, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=0}, 8) = 0
+238728 20:06:05.922323 rt_sigaction(SIGPWR, {sa_handler=0x490b40, sa_mask=~[], sa_flags=SA_RESTORER|SA_ONSTACK|SA_RESTART|SA_SIGINFO, sa_restorer=0x490c80}, NULL, 8) = 0
+238728 20:06:05.922341 rt_sigaction(SIGSYS, NULL, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=0}, 8) = 0
+238728 20:06:05.922360 rt_sigaction(SIGSYS, {sa_handler=0x490b40, sa_mask=~[], sa_flags=SA_RESTORER|SA_ONSTACK|SA_RESTART|SA_SIGINFO, sa_restorer=0x490c80}, NULL, 8) = 0
+238728 20:06:05.922379 rt_sigaction(SIGRTMIN, NULL, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=0}, 8) = 0
+238728 20:06:05.922398 rt_sigaction(SIGRT_1, NULL, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=0}, 8) = 0
+238728 20:06:05.922416 rt_sigaction(SIGRT_1, {sa_handler=0x490b40, sa_mask=~[], sa_flags=SA_RESTORER|SA_ONSTACK|SA_RESTART|SA_SIGINFO, sa_restorer=0x490c80}, NULL, 8) = 0
+238728 20:06:05.922435 rt_sigaction(SIGRT_2, NULL, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=0}, 8) = 0
+238728 20:06:05.922453 rt_sigaction(SIGRT_3, NULL, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=0}, 8) = 0
+238728 20:06:05.922472 rt_sigaction(SIGRT_3, {sa_handler=0x490b40, sa_mask=~[], sa_flags=SA_RESTORER|SA_ONSTACK|SA_RESTART|SA_SIGINFO, sa_restorer=0x490c80}, NULL, 8) = 0
+238728 20:06:05.922491 rt_sigaction(SIGRT_4, NULL, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=0}, 8) = 0
+238728 20:06:05.922509 rt_sigaction(SIGRT_4, {sa_handler=0x490b40, sa_mask=~[], sa_flags=SA_RESTORER|SA_ONSTACK|SA_RESTART|SA_SIGINFO, sa_restorer=0x490c80}, NULL, 8) = 0
+238728 20:06:05.922527 rt_sigaction(SIGRT_5, NULL, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=0}, 8) = 0
+238728 20:06:05.922546 rt_sigaction(SIGRT_5, {sa_handler=0x490b40, sa_mask=~[], sa_flags=SA_RESTORER|SA_ONSTACK|SA_RESTART|SA_SIGINFO, sa_restorer=0x490c80}, NULL, 8) = 0
+238728 20:06:05.922564 rt_sigaction(SIGRT_6, NULL, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=0}, 8) = 0
+238728 20:06:05.922583 rt_sigaction(SIGRT_6, {sa_handler=0x490b40, sa_mask=~[], sa_flags=SA_RESTORER|SA_ONSTACK|SA_RESTART|SA_SIGINFO, sa_restorer=0x490c80}, NULL, 8) = 0
+238728 20:06:05.922601 rt_sigaction(SIGRT_7, NULL, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=0}, 8) = 0
+238728 20:06:05.922620 rt_sigaction(SIGRT_7, {sa_handler=0x490b40, sa_mask=~[], sa_flags=SA_RESTORER|SA_ONSTACK|SA_RESTART|SA_SIGINFO, sa_restorer=0x490c80}, NULL, 8) = 0
+238728 20:06:05.922638 rt_sigaction(SIGRT_8, NULL, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=0}, 8) = 0
+238728 20:06:05.922657 rt_sigaction(SIGRT_8, {sa_handler=0x490b40, sa_mask=~[], sa_flags=SA_RESTORER|SA_ONSTACK|SA_RESTART|SA_SIGINFO, sa_restorer=0x490c80}, NULL, 8) = 0
+238728 20:06:05.922675 rt_sigaction(SIGRT_9, NULL, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=0}, 8) = 0
+238728 20:06:05.922693 rt_sigaction(SIGRT_9, {sa_handler=0x490b40, sa_mask=~[], sa_flags=SA_RESTORER|SA_ONSTACK|SA_RESTART|SA_SIGINFO, sa_restorer=0x490c80}, NULL, 8) = 0
+238728 20:06:05.922712 rt_sigaction(SIGRT_10, NULL, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=0}, 8) = 0
+238728 20:06:05.922730 rt_sigaction(SIGRT_10, {sa_handler=0x490b40, sa_mask=~[], sa_flags=SA_RESTORER|SA_ONSTACK|SA_RESTART|SA_SIGINFO, sa_restorer=0x490c80}, NULL, 8) = 0
+238728 20:06:05.922749 rt_sigaction(SIGRT_11, NULL, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=0}, 8) = 0
+238728 20:06:05.922771 rt_sigaction(SIGRT_11, {sa_handler=0x490b40, sa_mask=~[], sa_flags=SA_RESTORER|SA_ONSTACK|SA_RESTART|SA_SIGINFO, sa_restorer=0x490c80}, NULL, 8) = 0
+238728 20:06:05.922791 rt_sigaction(SIGRT_12, NULL, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=0}, 8) = 0
+238728 20:06:05.922815 rt_sigaction(SIGRT_12, {sa_handler=0x490b40, sa_mask=~[], sa_flags=SA_RESTORER|SA_ONSTACK|SA_RESTART|SA_SIGINFO, sa_restorer=0x490c80}, NULL, 8) = 0
+238728 20:06:05.922834 rt_sigaction(SIGRT_13, NULL, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=0}, 8) = 0
+238728 20:06:05.922853 rt_sigaction(SIGRT_13, {sa_handler=0x490b40, sa_mask=~[], sa_flags=SA_RESTORER|SA_ONSTACK|SA_RESTART|SA_SIGINFO, sa_restorer=0x490c80}, NULL, 8) = 0
+238728 20:06:05.922872 rt_sigaction(SIGRT_14, NULL, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=0}, 8) = 0
+238728 20:06:05.922891 rt_sigaction(SIGRT_14, {sa_handler=0x490b40, sa_mask=~[], sa_flags=SA_RESTORER|SA_ONSTACK|SA_RESTART|SA_SIGINFO, sa_restorer=0x490c80}, NULL, 8) = 0
+238728 20:06:05.922910 rt_sigaction(SIGRT_15, NULL, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=0}, 8) = 0
+238728 20:06:05.922928 rt_sigaction(SIGRT_15, {sa_handler=0x490b40, sa_mask=~[], sa_flags=SA_RESTORER|SA_ONSTACK|SA_RESTART|SA_SIGINFO, sa_restorer=0x490c80}, NULL, 8) = 0
+238728 20:06:05.922947 rt_sigaction(SIGRT_16, NULL, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=0}, 8) = 0
+238728 20:06:05.922966 rt_sigaction(SIGRT_16, {sa_handler=0x490b40, sa_mask=~[], sa_flags=SA_RESTORER|SA_ONSTACK|SA_RESTART|SA_SIGINFO, sa_restorer=0x490c80}, NULL, 8) = 0
+238728 20:06:05.922985 rt_sigaction(SIGRT_17, NULL, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=0}, 8) = 0
+238728 20:06:05.923004 rt_sigaction(SIGRT_17, {sa_handler=0x490b40, sa_mask=~[], sa_flags=SA_RESTORER|SA_ONSTACK|SA_RESTART|SA_SIGINFO, sa_restorer=0x490c80}, NULL, 8) = 0
+238728 20:06:05.923023 rt_sigaction(SIGRT_18, NULL, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=0}, 8) = 0
+238728 20:06:05.923042 rt_sigaction(SIGRT_18, {sa_handler=0x490b40, sa_mask=~[], sa_flags=SA_RESTORER|SA_ONSTACK|SA_RESTART|SA_SIGINFO, sa_restorer=0x490c80}, NULL, 8) = 0
+238728 20:06:05.923061 rt_sigaction(SIGRT_19, NULL, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=0}, 8) = 0
+238728 20:06:05.923079 rt_sigaction(SIGRT_19, {sa_handler=0x490b40, sa_mask=~[], sa_flags=SA_RESTORER|SA_ONSTACK|SA_RESTART|SA_SIGINFO, sa_restorer=0x490c80}, NULL, 8) = 0
+238728 20:06:05.923097 rt_sigaction(SIGRT_20, NULL, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=0}, 8) = 0
+238728 20:06:05.923116 rt_sigaction(SIGRT_20, {sa_handler=0x490b40, sa_mask=~[], sa_flags=SA_RESTORER|SA_ONSTACK|SA_RESTART|SA_SIGINFO, sa_restorer=0x490c80}, NULL, 8) = 0
+238728 20:06:05.923135 rt_sigaction(SIGRT_21, NULL, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=0}, 8) = 0
+238728 20:06:05.923154 rt_sigaction(SIGRT_21, {sa_handler=0x490b40, sa_mask=~[], sa_flags=SA_RESTORER|SA_ONSTACK|SA_RESTART|SA_SIGINFO, sa_restorer=0x490c80}, NULL, 8) = 0
+238728 20:06:05.923173 rt_sigaction(SIGRT_22, NULL, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=0}, 8) = 0
+238728 20:06:05.923192 rt_sigaction(SIGRT_22, {sa_handler=0x490b40, sa_mask=~[], sa_flags=SA_RESTORER|SA_ONSTACK|SA_RESTART|SA_SIGINFO, sa_restorer=0x490c80}, NULL, 8) = 0
+238728 20:06:05.923210 rt_sigaction(SIGRT_23, NULL, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=0}, 8) = 0
+238728 20:06:05.923228 rt_sigaction(SIGRT_23, {sa_handler=0x490b40, sa_mask=~[], sa_flags=SA_RESTORER|SA_ONSTACK|SA_RESTART|SA_SIGINFO, sa_restorer=0x490c80}, NULL, 8) = 0
+238728 20:06:05.923247 rt_sigaction(SIGRT_24, NULL, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=0}, 8) = 0
+238728 20:06:05.923266 rt_sigaction(SIGRT_24, {sa_handler=0x490b40, sa_mask=~[], sa_flags=SA_RESTORER|SA_ONSTACK|SA_RESTART|SA_SIGINFO, sa_restorer=0x490c80}, NULL, 8) = 0
+238728 20:06:05.923286 rt_sigaction(SIGRT_25, NULL, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=0}, 8) = 0
+238728 20:06:05.923304 rt_sigaction(SIGRT_25, {sa_handler=0x490b40, sa_mask=~[], sa_flags=SA_RESTORER|SA_ONSTACK|SA_RESTART|SA_SIGINFO, sa_restorer=0x490c80}, NULL, 8) = 0
+238728 20:06:05.923322 rt_sigaction(SIGRT_26, NULL, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=0}, 8) = 0
+238728 20:06:05.923341 rt_sigaction(SIGRT_26, {sa_handler=0x490b40, sa_mask=~[], sa_flags=SA_RESTORER|SA_ONSTACK|SA_RESTART|SA_SIGINFO, sa_restorer=0x490c80}, NULL, 8) = 0
+238728 20:06:05.923362 rt_sigaction(SIGRT_27, NULL, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=0}, 8) = 0
+238728 20:06:05.923381 rt_sigaction(SIGRT_27, {sa_handler=0x490b40, sa_mask=~[], sa_flags=SA_RESTORER|SA_ONSTACK|SA_RESTART|SA_SIGINFO, sa_restorer=0x490c80}, NULL, 8) = 0
+238728 20:06:05.923400 rt_sigaction(SIGRT_28, NULL, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=0}, 8) = 0
+238728 20:06:05.923419 rt_sigaction(SIGRT_28, {sa_handler=0x490b40, sa_mask=~[], sa_flags=SA_RESTORER|SA_ONSTACK|SA_RESTART|SA_SIGINFO, sa_restorer=0x490c80}, NULL, 8) = 0
+238728 20:06:05.923438 rt_sigaction(SIGRT_29, NULL, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=0}, 8) = 0
+238728 20:06:05.923457 rt_sigaction(SIGRT_29, {sa_handler=0x490b40, sa_mask=~[], sa_flags=SA_RESTORER|SA_ONSTACK|SA_RESTART|SA_SIGINFO, sa_restorer=0x490c80}, NULL, 8) = 0
+238728 20:06:05.923476 rt_sigaction(SIGRT_30, NULL, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=0}, 8) = 0
+238728 20:06:05.923495 rt_sigaction(SIGRT_30, {sa_handler=0x490b40, sa_mask=~[], sa_flags=SA_RESTORER|SA_ONSTACK|SA_RESTART|SA_SIGINFO, sa_restorer=0x490c80}, NULL, 8) = 0
+238728 20:06:05.923516 rt_sigaction(SIGRT_31, NULL, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=0}, 8) = 0
+238728 20:06:05.923534 rt_sigaction(SIGRT_31, {sa_handler=0x490b40, sa_mask=~[], sa_flags=SA_RESTORER|SA_ONSTACK|SA_RESTART|SA_SIGINFO, sa_restorer=0x490c80}, NULL, 8) = 0
+238728 20:06:05.923553 rt_sigaction(SIGRT_32, NULL, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=0}, 8) = 0
+238728 20:06:05.923572 rt_sigaction(SIGRT_32, {sa_handler=0x490b40, sa_mask=~[], sa_flags=SA_RESTORER|SA_ONSTACK|SA_RESTART|SA_SIGINFO, sa_restorer=0x490c80}, NULL, 8) = 0
+238728 20:06:05.923604 rt_sigprocmask(SIG_SETMASK, ~[], [], 8) = 0
+238728 20:06:05.923624 clone(child_stack=0x380680efa000, flags=CLONE_VM|CLONE_FS|CLONE_FILES|CLONE_SIGHAND|CLONE_THREAD|CLONE_SYSVSEM|CLONE_SETTLS, tls=0x380680f38090) = 238729
+238728 20:06:05.923676 rt_sigprocmask(SIG_SETMASK, [], NULL, 8) = 0
+238728 20:06:05.923729 rt_sigprocmask(SIG_SETMASK, ~[] <unfinished ...>
+238729 20:06:05.923742 sigaltstack(NULL <unfinished ...>
+238728 20:06:05.923746 <... rt_sigprocmask resumed>, [], 8) = 0
+238729 20:06:05.923751 <... sigaltstack resumed>, {ss_sp=NULL, ss_flags=SS_DISABLE, ss_size=0}) = 0
+238728 20:06:05.923758 clone(child_stack=0x380680f54000, flags=CLONE_VM|CLONE_FS|CLONE_FILES|CLONE_SIGHAND|CLONE_THREAD|CLONE_SYSVSEM|CLONE_SETTLS <unfinished ...>
+238729 20:06:05.923776 sigaltstack({ss_sp=0x380680f3a000, ss_flags=0, ss_size=32768}, NULL) = 0
+238729 20:06:05.923800 rt_sigprocmask(SIG_SETMASK, [] <unfinished ...>
+238728 20:06:05.923809 <... clone resumed>, tls=0x380680f38890) = 238730
+238729 20:06:05.923847 <... rt_sigprocmask resumed>, NULL, 8) = 0
+238728 20:06:05.923852 rt_sigprocmask(SIG_SETMASK, [] <unfinished ...>
+238730 20:06:05.923862 sigaltstack(NULL <unfinished ...>
+238728 20:06:05.923868 <... rt_sigprocmask resumed>, NULL, 8) = 0
+238730 20:06:05.923874 <... sigaltstack resumed>, {ss_sp=NULL, ss_flags=SS_DISABLE, ss_size=0}) = 0
+238730 20:06:05.923886 sigaltstack({ss_sp=0x380680f42000, ss_flags=0, ss_size=32768}, NULL) = 0
+238730 20:06:05.923910 rt_sigprocmask(SIG_SETMASK, [] <unfinished ...>
+238728 20:06:05.923915 rt_sigprocmask(SIG_SETMASK, ~[] <unfinished ...>
+238730 20:06:05.923921 <... rt_sigprocmask resumed>, NULL, 8) = 0
+238728 20:06:05.923925 <... rt_sigprocmask resumed>, [], 8) = 0
+238728 20:06:05.923938 clone(child_stack=0x380680f50000, flags=CLONE_VM|CLONE_FS|CLONE_FILES|CLONE_SIGHAND|CLONE_THREAD|CLONE_SYSVSEM|CLONE_SETTLS, tls=0x380680f39090) = 238731
+238728 20:06:05.923987 rt_sigprocmask(SIG_SETMASK, [], NULL, 8) = 0
+238730 20:06:05.924000 rt_sigprocmask(SIG_SETMASK, ~[] <unfinished ...>
+238731 20:06:05.924008 sigaltstack(NULL <unfinished ...>
+238730 20:06:05.924013 <... rt_sigprocmask resumed>, [], 8) = 0
+238731 20:06:05.924018 <... sigaltstack resumed>, {ss_sp=NULL, ss_flags=SS_DISABLE, ss_size=0}) = 0
+238730 20:06:05.924024 clone(child_stack=0x380680f98000, flags=CLONE_VM|CLONE_FS|CLONE_FILES|CLONE_SIGHAND|CLONE_THREAD|CLONE_SYSVSEM|CLONE_SETTLS <unfinished ...>
+238731 20:06:05.924034 sigaltstack({ss_sp=0x380680f5a000, ss_flags=0, ss_size=32768}, NULL) = 0
+238731 20:06:05.924056 rt_sigprocmask(SIG_SETMASK, [], NULL, 8) = 0
+238730 20:06:05.924081 <... clone resumed>, tls=0x380680f80090) = 238732
+238730 20:06:05.924096 rt_sigprocmask(SIG_SETMASK, [] <unfinished ...>
+238732 20:06:05.924102 sigaltstack(NULL, {ss_sp=NULL, ss_flags=SS_DISABLE, ss_size=0}) = 0
+238730 20:06:05.924114 <... rt_sigprocmask resumed>, NULL, 8) = 0
+238732 20:06:05.924121 sigaltstack({ss_sp=0x380680f86000, ss_flags=0, ss_size=32768}, NULL) = 0
+238732 20:06:05.924140 rt_sigprocmask(SIG_SETMASK, [], NULL, 8) = 0
+238728 20:06:05.924410 read(3, "TZif2\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\r\0\0\0\r\0\0\0\0"..., 4096) = 2962
+238728 20:06:05.924436 read(3, "", 4096) = 0
+238728 20:06:05.925101 write(1, "\n_direnv_hook() {\n  local previo"..., 83) = 83
+238727 20:06:05.925135 <... read resumed>, "\n_direnv_hook() {\n  local previo"..., 4096) = 83
+238728 20:06:05.925144 write(1, "/nix/store/k46r1lm4irfsyir2rly9r"..., 68 <unfinished ...>
+238727 20:06:05.925157 read(3 <unfinished ...>
+238728 20:06:05.925162 <... write resumed>) = 68
+238727 20:06:05.925167 <... read resumed>, "/nix/store/k46r1lm4irfsyir2rly9r"..., 4096) = 68
+238728 20:06:05.925172 write(1, "\" export bash)\";\n  trap - SIGINT"..., 344 <unfinished ...>
+238727 20:06:05.925178 read(3 <unfinished ...>
+238728 20:06:05.925182 <... write resumed>) = 344
+238727 20:06:05.925186 <... read resumed>, "\" export bash)\";\n  trap - SIGINT"..., 4096) = 344
+238728 20:06:05.925192 exit_group(0 <unfinished ...>
+238727 20:06:05.925200 read(3 <unfinished ...>
+238728 20:06:05.925216 <... exit_group resumed>) = ?
+238732 20:06:05.925236 +++ exited with 0 +++
+238730 20:06:05.925241 +++ exited with 0 +++
+238729 20:06:05.925243 +++ exited with 0 +++
+238727 20:06:05.925489 <... read resumed>, "", 4096) = 0
+238731 20:06:05.925497 +++ exited with 0 +++
+238728 20:06:05.925499 +++ exited with 0 +++
+238727 20:06:05.925512 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=238728, si_uid=1000, si_status=0, si_utime=0, si_stime=0} ---
+238727 20:06:05.925544 wait4(-1, [{WIFEXITED(s) && WEXITSTATUS(s) == 0}], WNOHANG, NULL) = 238728
+238727 20:06:05.925596 wait4(-1, 0x7ffc598d9dd0, WNOHANG, NULL) = -1 ECHILD (No child processes)
+238727 20:06:05.925621 rt_sigreturn({mask=[INT]}) = 0
+238727 20:06:05.925676 rt_sigprocmask(SIG_SETMASK, [], NULL, 8) = 0
+238727 20:06:05.925699 rt_sigprocmask(SIG_BLOCK, [CHLD], [], 8) = 0
+238727 20:06:05.925721 rt_sigaction(SIGINT, {sa_handler=0x63f003d6ee10, sa_mask=[], sa_flags=SA_RESTORER, sa_restorer=0x7747296421a0}, {sa_handler=0x63f003d9a330, sa_mask=[], sa_flags=SA_RESTORER, sa_restorer=0x7747296421a0}, 8) = 0
+238727 20:06:05.925744 rt_sigaction(SIGINT, {sa_handler=0x63f003d9a330, sa_mask=[], sa_flags=SA_RESTORER, sa_restorer=0x7747296421a0}, {sa_handler=0x63f003d6ee10, sa_mask=[], sa_flags=SA_RESTORER, sa_restorer=0x7747296421a0}, 8) = 0
+238727 20:06:05.925776 rt_sigprocmask(SIG_SETMASK, [], NULL, 8) = 0
+238727 20:06:05.925799 rt_sigprocmask(SIG_BLOCK, [CHLD], [], 8) = 0
+238727 20:06:05.925827 rt_sigprocmask(SIG_SETMASK, [], NULL, 8) = 0
+238727 20:06:05.925887 rt_sigprocmask(SIG_BLOCK, NULL, [], 8) = 0
+238727 20:06:05.926015 rt_sigprocmask(SIG_BLOCK, NULL, [], 8) = 0
+238727 20:06:05.926044 rt_sigprocmask(SIG_BLOCK, NULL, [], 8) = 0
+238727 20:06:05.926091 rt_sigprocmask(SIG_BLOCK, [CHLD], [], 8) = 0
+238727 20:06:05.926112 rt_sigprocmask(SIG_SETMASK, [], NULL, 8) = 0
+238727 20:06:05.926132 rt_sigprocmask(SIG_BLOCK, NULL, [], 8) = 0
+238727 20:06:05.926152 rt_sigprocmask(SIG_BLOCK, [INT TERM CHLD], [], 8) = 0
+238727 20:06:05.926173 rt_sigaction(SIGTERM, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=SA_RESTORER, sa_restorer=0x7747296421a0}, {sa_handler=SIG_IGN, sa_mask=[], sa_flags=SA_RESTORER, sa_restorer=0x7747296421a0}, 8) = 0
+238727 20:06:05.926195 rt_sigprocmask(SIG_BLOCK, ~[], [INT TERM CHLD], 8) = 0
+238727 20:06:05.926217 clone(child_stack=NULL, flags=CLONE_CHILD_CLEARTID|CLONE_CHILD_SETTID|SIGCHLD, child_tidptr=0x77472983ca10) = 238733
+238727 20:06:05.926402 rt_sigprocmask(SIG_SETMASK, [INT TERM CHLD], NULL, 8) = 0
+238727 20:06:05.926427 rt_sigaction(SIGTERM, {sa_handler=SIG_IGN, sa_mask=[], sa_flags=SA_RESTORER, sa_restorer=0x7747296421a0}, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=SA_RESTORER, sa_restorer=0x7747296421a0}, 8) = 0
+238733 20:06:05.926452 rt_sigprocmask(SIG_SETMASK, [INT TERM CHLD] <unfinished ...>
+238727 20:06:05.926466 rt_sigprocmask(SIG_SETMASK, [] <unfinished ...>
+238733 20:06:05.926470 <... rt_sigprocmask resumed>, NULL, 8) = 0
+238727 20:06:05.926475 <... rt_sigprocmask resumed>, NULL, 8) = 0
+238727 20:06:05.926487 rt_sigaction(SIGCHLD, {sa_handler=0x63f003d72de0, sa_mask=[], sa_flags=SA_RESTORER|SA_RESTART, sa_restorer=0x7747296421a0}, {sa_handler=0x63f003d72de0, sa_mask=[], sa_flags=SA_RESTORER|SA_RESTART, sa_restorer=0x7747296421a0}, 8) = 0
+238727 20:06:05.926540 rt_sigprocmask(SIG_BLOCK, [INT] <unfinished ...>
+238733 20:06:05.926546 rt_sigprocmask(SIG_SETMASK, [] <unfinished ...>
+238727 20:06:05.926551 <... rt_sigprocmask resumed>, [], 8) = 0
+238733 20:06:05.926557 <... rt_sigprocmask resumed>, NULL, 8) = 0
+238727 20:06:05.926569 read(3 <unfinished ...>
+238733 20:06:05.926573 rt_sigaction(SIGTSTP, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=SA_RESTORER, sa_restorer=0x7747296421a0}, {sa_handler=SIG_IGN, sa_mask=[], sa_flags=SA_RESTORER, sa_restorer=0x7747296421a0}, 8) = 0
+238733 20:06:05.926595 rt_sigaction(SIGTTIN, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=SA_RESTORER, sa_restorer=0x7747296421a0}, {sa_handler=SIG_IGN, sa_mask=[], sa_flags=SA_RESTORER, sa_restorer=0x7747296421a0}, 8) = 0
+238733 20:06:05.926616 rt_sigaction(SIGTTOU, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=SA_RESTORER, sa_restorer=0x7747296421a0}, {sa_handler=SIG_IGN, sa_mask=[], sa_flags=SA_RESTORER, sa_restorer=0x7747296421a0}, 8) = 0
+238733 20:06:05.926652 rt_sigaction(SIGINT, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=SA_RESTORER, sa_restorer=0x7747296421a0}, {sa_handler=0x63f003d9a330, sa_mask=[], sa_flags=SA_RESTORER, sa_restorer=0x7747296421a0}, 8) = 0
+238733 20:06:05.926674 rt_sigaction(SIGQUIT, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=SA_RESTORER, sa_restorer=0x7747296421a0}, {sa_handler=SIG_IGN, sa_mask=[], sa_flags=SA_RESTORER, sa_restorer=0x7747296421a0}, 8) = 0
+238733 20:06:05.926695 rt_sigaction(SIGTERM, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=SA_RESTORER, sa_restorer=0x7747296421a0}, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=SA_RESTORER, sa_restorer=0x7747296421a0}, 8) = 0
+238733 20:06:05.926716 rt_sigaction(SIGCHLD, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=SA_RESTORER|SA_RESTART, sa_restorer=0x7747296421a0}, {sa_handler=0x63f003d72de0, sa_mask=[], sa_flags=SA_RESTORER|SA_RESTART, sa_restorer=0x7747296421a0}, 8) = 0
+238733 20:06:05.926737 rt_sigaction(SIGCHLD, {sa_handler=0x63f003d72de0, sa_mask=[], sa_flags=SA_RESTORER|SA_RESTART, sa_restorer=0x7747296421a0}, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=SA_RESTORER|SA_RESTART, sa_restorer=0x7747296421a0}, 8) = 0
+238733 20:06:05.926782 rt_sigaction(SIGINT, {sa_handler=0x63f003d9a7f0, sa_mask=[], sa_flags=SA_RESTORER, sa_restorer=0x7747296421a0}, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=SA_RESTORER, sa_restorer=0x7747296421a0}, 8) = 0
+238733 20:06:05.926934 rt_sigprocmask(SIG_BLOCK, NULL, [], 8) = 0
+238733 20:06:05.927197 write(2, "bash: declare: PROMPT_COMMAND: n"..., 41) = 41
+238727 20:06:05.927239 <... read resumed>, "bash: declare: PROMPT_COMMAND: n"..., 4096) = 41
+238727 20:06:05.927261 read(3 <unfinished ...>
+238733 20:06:05.927381 exit_group(1)    = ?
+238727 20:06:05.927513 <... read resumed>, "", 4096) = 0
+238733 20:06:05.927517 +++ exited with 1 +++
+238727 20:06:05.927526 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=238733, si_uid=1000, si_status=1, si_utime=0, si_stime=0} ---
+238727 20:06:05.927545 wait4(-1, [{WIFEXITED(s) && WEXITSTATUS(s) == 1}], WNOHANG, NULL) = 238733
+238727 20:06:05.927571 wait4(-1, 0x7ffc598d9990, WNOHANG, NULL) = -1 ECHILD (No child processes)
+238727 20:06:05.927592 rt_sigreturn({mask=[INT]}) = 0
+238727 20:06:05.927635 rt_sigprocmask(SIG_SETMASK, [], NULL, 8) = 0
+238727 20:06:05.927656 rt_sigprocmask(SIG_BLOCK, [CHLD], [], 8) = 0
+238727 20:06:05.927676 rt_sigaction(SIGINT, {sa_handler=0x63f003d6ee10, sa_mask=[], sa_flags=SA_RESTORER, sa_restorer=0x7747296421a0}, {sa_handler=0x63f003d9a330, sa_mask=[], sa_flags=SA_RESTORER, sa_restorer=0x7747296421a0}, 8) = 0
+238727 20:06:05.927697 rt_sigaction(SIGINT, {sa_handler=0x63f003d9a330, sa_mask=[], sa_flags=SA_RESTORER, sa_restorer=0x7747296421a0}, {sa_handler=0x63f003d6ee10, sa_mask=[], sa_flags=SA_RESTORER, sa_restorer=0x7747296421a0}, 8) = 0
+238727 20:06:05.927717 rt_sigprocmask(SIG_SETMASK, [], NULL, 8) = 0
+238727 20:06:05.927737 rt_sigprocmask(SIG_BLOCK, [CHLD], [], 8) = 0
+238727 20:06:05.927758 rt_sigprocmask(SIG_SETMASK, [], NULL, 8) = 0
+238727 20:06:05.927902 rt_sigprocmask(SIG_BLOCK, NULL, [], 8) = 0
+238727 20:06:05.927937 rt_sigprocmask(SIG_BLOCK, NULL, [], 8) = 0
+238727 20:06:05.927986 rt_sigprocmask(SIG_BLOCK, [CHLD], [], 8) = 0
+238727 20:06:05.928007 rt_sigprocmask(SIG_SETMASK, [], NULL, 8) = 0
+238727 20:06:05.928027 rt_sigprocmask(SIG_BLOCK, NULL, [], 8) = 0
+238727 20:06:05.928047 rt_sigprocmask(SIG_BLOCK, [INT TERM CHLD], [], 8) = 0
+238727 20:06:05.928067 rt_sigaction(SIGTERM, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=SA_RESTORER, sa_restorer=0x7747296421a0}, {sa_handler=SIG_IGN, sa_mask=[], sa_flags=SA_RESTORER, sa_restorer=0x7747296421a0}, 8) = 0
+238727 20:06:05.928089 rt_sigprocmask(SIG_BLOCK, ~[], [INT TERM CHLD], 8) = 0
+238727 20:06:05.928111 clone(child_stack=NULL, flags=CLONE_CHILD_CLEARTID|CLONE_CHILD_SETTID|SIGCHLD, child_tidptr=0x77472983ca10) = 238734
+238727 20:06:05.928264 rt_sigprocmask(SIG_SETMASK, [INT TERM CHLD], NULL, 8) = 0
+238727 20:06:05.928287 rt_sigaction(SIGTERM, {sa_handler=SIG_IGN, sa_mask=[], sa_flags=SA_RESTORER, sa_restorer=0x7747296421a0}, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=SA_RESTORER, sa_restorer=0x7747296421a0}, 8) = 0
+238727 20:06:05.928327 rt_sigprocmask(SIG_SETMASK, [], NULL, 8) = 0
+238727 20:06:05.928355 rt_sigaction(SIGCHLD, {sa_handler=0x63f003d72de0, sa_mask=[], sa_flags=SA_RESTORER|SA_RESTART, sa_restorer=0x7747296421a0} <unfinished ...>
+238734 20:06:05.928361 rt_sigprocmask(SIG_SETMASK, [INT TERM CHLD] <unfinished ...>
+238727 20:06:05.928367 <... rt_sigaction resumed>, {sa_handler=0x63f003d72de0, sa_mask=[], sa_flags=SA_RESTORER|SA_RESTART, sa_restorer=0x7747296421a0}, 8) = 0
+238734 20:06:05.928372 <... rt_sigprocmask resumed>, NULL, 8) = 0
+238727 20:06:05.928406 rt_sigprocmask(SIG_BLOCK, [INT], [], 8) = 0
+238734 20:06:05.928422 rt_sigprocmask(SIG_SETMASK, [] <unfinished ...>
+238727 20:06:05.928428 read(3 <unfinished ...>
+238734 20:06:05.928433 <... rt_sigprocmask resumed>, NULL, 8) = 0
+238734 20:06:05.928442 rt_sigaction(SIGTSTP, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=SA_RESTORER, sa_restorer=0x7747296421a0}, {sa_handler=SIG_IGN, sa_mask=[], sa_flags=SA_RESTORER, sa_restorer=0x7747296421a0}, 8) = 0
+238734 20:06:05.928461 rt_sigaction(SIGTTIN, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=SA_RESTORER, sa_restorer=0x7747296421a0}, {sa_handler=SIG_IGN, sa_mask=[], sa_flags=SA_RESTORER, sa_restorer=0x7747296421a0}, 8) = 0
+238734 20:06:05.928478 rt_sigaction(SIGTTOU, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=SA_RESTORER, sa_restorer=0x7747296421a0}, {sa_handler=SIG_IGN, sa_mask=[], sa_flags=SA_RESTORER, sa_restorer=0x7747296421a0}, 8) = 0
+238734 20:06:05.928504 rt_sigaction(SIGINT, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=SA_RESTORER, sa_restorer=0x7747296421a0}, {sa_handler=0x63f003d9a330, sa_mask=[], sa_flags=SA_RESTORER, sa_restorer=0x7747296421a0}, 8) = 0
+238734 20:06:05.928523 rt_sigaction(SIGQUIT, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=SA_RESTORER, sa_restorer=0x7747296421a0}, {sa_handler=SIG_IGN, sa_mask=[], sa_flags=SA_RESTORER, sa_restorer=0x7747296421a0}, 8) = 0
+238734 20:06:05.928540 rt_sigaction(SIGTERM, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=SA_RESTORER, sa_restorer=0x7747296421a0}, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=SA_RESTORER, sa_restorer=0x7747296421a0}, 8) = 0
+238734 20:06:05.928560 rt_sigaction(SIGCHLD, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=SA_RESTORER|SA_RESTART, sa_restorer=0x7747296421a0}, {sa_handler=0x63f003d72de0, sa_mask=[], sa_flags=SA_RESTORER|SA_RESTART, sa_restorer=0x7747296421a0}, 8) = 0
+238734 20:06:05.928579 rt_sigaction(SIGCHLD, {sa_handler=0x63f003d72de0, sa_mask=[], sa_flags=SA_RESTORER|SA_RESTART, sa_restorer=0x7747296421a0}, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=SA_RESTORER|SA_RESTART, sa_restorer=0x7747296421a0}, 8) = 0
+238734 20:06:05.928601 rt_sigaction(SIGINT, {sa_handler=0x63f003d9a7f0, sa_mask=[], sa_flags=SA_RESTORER, sa_restorer=0x7747296421a0}, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=SA_RESTORER, sa_restorer=0x7747296421a0}, 8) = 0
+238734 20:06:05.928698 rt_sigprocmask(SIG_BLOCK, NULL, [], 8) = 0
+238734 20:06:05.928833 rt_sigaction(SIGHUP, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=SA_RESTORER, sa_restorer=0x7747296421a0}, NULL, 8) = 0
+238734 20:06:05.928855 rt_sigaction(SIGILL, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=SA_RESTORER, sa_restorer=0x7747296421a0}, NULL, 8) = 0
+238734 20:06:05.928872 rt_sigaction(SIGTRAP, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=SA_RESTORER, sa_restorer=0x7747296421a0}, NULL, 8) = 0
+238734 20:06:05.928889 rt_sigprocmask(SIG_BLOCK, ~[], [], 8) = 0
+238734 20:06:05.928909 rt_sigaction(SIGABRT, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=SA_RESTORER, sa_restorer=0x7747296421a0}, NULL, 8) = 0
+238734 20:06:05.928925 rt_sigprocmask(SIG_SETMASK, [], NULL, 8) = 0
+238734 20:06:05.928942 rt_sigaction(SIGFPE, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=SA_RESTORER, sa_restorer=0x7747296421a0}, NULL, 8) = 0
+238734 20:06:05.928959 rt_sigaction(SIGBUS, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=SA_RESTORER, sa_restorer=0x7747296421a0}, NULL, 8) = 0
+238734 20:06:05.928975 rt_sigaction(SIGSEGV, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=SA_RESTORER, sa_restorer=0x7747296421a0}, NULL, 8) = 0
+238734 20:06:05.928992 rt_sigaction(SIGSYS, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=SA_RESTORER, sa_restorer=0x7747296421a0}, NULL, 8) = 0
+238734 20:06:05.929008 rt_sigaction(SIGPIPE, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=SA_RESTORER, sa_restorer=0x7747296421a0}, NULL, 8) = 0
+238734 20:06:05.929025 rt_sigaction(SIGALRM, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=SA_RESTORER, sa_restorer=0x7747296421a0}, NULL, 8) = 0
+238734 20:06:05.929042 rt_sigaction(SIGXCPU, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=SA_RESTORER, sa_restorer=0x7747296421a0}, NULL, 8) = 0
+238734 20:06:05.929059 rt_sigaction(SIGXFSZ, {sa_handler=SIG_IGN, sa_mask=[], sa_flags=SA_RESTORER, sa_restorer=0x7747296421a0}, NULL, 8) = 0
+238734 20:06:05.929076 rt_sigaction(SIGVTALRM, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=SA_RESTORER, sa_restorer=0x7747296421a0}, NULL, 8) = 0
+238734 20:06:05.929092 rt_sigaction(SIGUSR1, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=SA_RESTORER, sa_restorer=0x7747296421a0}, NULL, 8) = 0
+238734 20:06:05.929109 rt_sigaction(SIGUSR2, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=SA_RESTORER, sa_restorer=0x7747296421a0}, NULL, 8) = 0
+238734 20:06:05.929126 rt_sigaction(SIGINT, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=SA_RESTORER, sa_restorer=0x7747296421a0}, {sa_handler=0x63f003d9a7f0, sa_mask=[], sa_flags=SA_RESTORER, sa_restorer=0x7747296421a0}, 8) = 0
+238734 20:06:05.929144 rt_sigaction(SIGQUIT, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=SA_RESTORER, sa_restorer=0x7747296421a0}, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=SA_RESTORER, sa_restorer=0x7747296421a0}, 8) = 0
+238734 20:06:05.929163 rt_sigaction(SIGTERM, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=SA_RESTORER, sa_restorer=0x7747296421a0}, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=SA_RESTORER, sa_restorer=0x7747296421a0}, 8) = 0
+238734 20:06:05.929180 rt_sigaction(SIGCHLD, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=SA_RESTORER|SA_RESTART, sa_restorer=0x7747296421a0}, {sa_handler=0x63f003d72de0, sa_mask=[], sa_flags=SA_RESTORER|SA_RESTART, sa_restorer=0x7747296421a0}, 8) = 0
+238734 20:06:05.929199 execve("/nix/store/833invqvsk7anqnqrki5hqncrcllj825-coreutils-9.11/bin/dircolors", ["/nix/store/833invqvsk7anqnqrki5h"..., "-b"], 0x63f01d414da0 /* 145 vars */) = 0
+238734 20:06:05.929824 read(3, "\177ELF\2\1\1\0\0\0\0\0\0\0\0\0\3\0>\0\1\0\0\0\0\0\0\0\0\0\0\0"..., 832) = 832
+238734 20:06:05.929972 read(3, "\177ELF\2\1\1\0\0\0\0\0\0\0\0\0\3\0>\0\1\0\0\0\0\0\0\0\0\0\0\0"..., 832) = 832
+238734 20:06:05.930130 read(3, "\177ELF\2\1\1\0\0\0\0\0\0\0\0\0\3\0>\0\1\0\0\0\0\0\0\0\0\0\0\0"..., 832) = 832
+238734 20:06:05.930371 read(3, "\177ELF\2\1\1\3\0\0\0\0\0\0\0\0\3\0>\0\1\0\0\0@\264\2\0\0\0\0\0"..., 832) = 832
+238734 20:06:05.931165 write(1, "LS_COLORS='rs=0:di=01;34:ln=01;3"..., 1937) = 1937
+238727 20:06:05.931207 <... read resumed>, "LS_COLORS='rs=0:di=01;34:ln=01;3"..., 4096) = 1937
+238734 20:06:05.931246 exit_group(0)    = ?
+238727 20:06:05.931261 read(3, "", 4096) = 0
+238727 20:06:05.931310 rt_sigprocmask(SIG_SETMASK, [], NULL, 8) = 0
+238727 20:06:05.931332 rt_sigprocmask(SIG_BLOCK, [CHLD] <unfinished ...>
+238734 20:06:05.931339 +++ exited with 0 +++
+238727 20:06:05.931342 <... rt_sigprocmask resumed>, [], 8) = 0
+238727 20:06:05.931357 rt_sigaction(SIGINT, {sa_handler=0x63f003d6ee10, sa_mask=[], sa_flags=SA_RESTORER, sa_restorer=0x7747296421a0}, {sa_handler=0x63f003d9a330, sa_mask=[], sa_flags=SA_RESTORER, sa_restorer=0x7747296421a0}, 8) = 0
+238727 20:06:05.931381 wait4(-1, [{WIFEXITED(s) && WEXITSTATUS(s) == 0}], 0, NULL) = 238734
+238727 20:06:05.931408 rt_sigaction(SIGINT, {sa_handler=0x63f003d9a330, sa_mask=[], sa_flags=SA_RESTORER, sa_restorer=0x7747296421a0}, {sa_handler=0x63f003d6ee10, sa_mask=[], sa_flags=SA_RESTORER, sa_restorer=0x7747296421a0}, 8) = 0
+238727 20:06:05.931430 rt_sigprocmask(SIG_SETMASK, [], NULL, 8) = 0
+238727 20:06:05.931450 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=238734, si_uid=1000, si_status=0, si_utime=0, si_stime=0} ---
+238727 20:06:05.931464 wait4(-1, 0x7ffc598db1d0, WNOHANG, NULL) = -1 ECHILD (No child processes)
+238727 20:06:05.931485 rt_sigreturn({mask=[]}) = 0
+238727 20:06:05.931506 rt_sigprocmask(SIG_BLOCK, [CHLD], [], 8) = 0
+238727 20:06:05.931526 rt_sigprocmask(SIG_SETMASK, [], NULL, 8) = 0
+238727 20:06:05.931577 rt_sigprocmask(SIG_BLOCK, NULL, [], 8) = 0
+238727 20:06:05.932059 read(3, "# shellcheck shell=sh disable=SC"..., 871) = 871
+238727 20:06:05.932111 rt_sigprocmask(SIG_BLOCK, NULL, [], 8) = 0
+238727 20:06:05.932315 read(3, "#                               "..., 131921) = 131921
+238727 20:06:05.932477 rt_sigprocmask(SIG_BLOCK, NULL, [], 8) = 0
+238727 20:06:05.941171 rt_sigprocmask(SIG_BLOCK, NULL, [], 8) = 0
+238727 20:06:05.941218 rt_sigprocmask(SIG_BLOCK, NULL, [], 8) = 0
+238727 20:06:05.941462 rt_sigprocmask(SIG_BLOCK, NULL, [], 8) = 0
+238727 20:06:05.941587 read(3, "# GNU libc iconv configuration.\n"..., 4096) = 3916
+238727 20:06:05.941633 read(3, "", 4096) = 0
+238727 20:06:05.941784 read(4, "# GNU libc iconv configuration.\n"..., 4096) = 4096
+238727 20:06:05.941845 read(4, "B1002//\tJUS_I.B1.002//\nmodule\tJU"..., 4096) = 4096
+238727 20:06:05.941949 read(4, "59-5//\nalias\tISO_8859-5//\t\tISO-8"..., 4096) = 4096
+238727 20:06:05.942035 read(4, "59-16//\t\tINTERNAL\t\tISO8859-16\t1\n"..., 4096) = 4096
+238727 20:06:05.942117 read(4, "-SE-A\t1\nmodule\tINTERNAL\t\tEBCDIC-"..., 4096) = 4096
+238727 20:06:05.942208 read(4, "97\t\t1\n\n#\tfrom\t\t\tto\t\t\tmodule\t\tcos"..., 4096) = 4096
+238727 20:06:05.942308 read(4, "1\n\n#\tfrom\t\t\tto\t\t\tmodule\t\tcost\nal"..., 4096) = 4096
+238727 20:06:05.942430 read(4, "6//\t\tIBM1046//\nalias\tCP1046//\t\tI"..., 4096) = 4096
+238727 20:06:05.942541 read(4, "\tto\t\t\tmodule\t\tcost\nalias\tRUSCII/"..., 4096) = 4096
+238727 20:06:05.942685 read(4, "03//\nmodule\tCSN_369103//\t\tINTERN"..., 4096) = 4096
+238727 20:06:05.942829 read(4, "\tmodule\t\tcost\nalias\tISO-IR-8-1//"..., 4096) = 4096
+238727 20:06:05.942972 read(4, "IBM1156\t\t1\n\n#\tfrom\t\t\tto\t\t\tmodule"..., 4096) = 4096
+238727 20:06:05.943109 read(4, "\t\tIBM1166//\nalias\tCP1166//\t\tIBM1"..., 4096) = 4096
+238727 20:06:05.943257 read(4, "alias\tROMAN9//\t\tHP-ROMAN9//\nalia"..., 4096) = 726
+238727 20:06:05.943298 read(4, "", 4096) = 0
+238727 20:06:05.943974 read(3, "# Deprecated bash_completion fun"..., 17877) = 17877
+238727 20:06:05.944048 rt_sigprocmask(SIG_BLOCK, NULL, [], 8) = 0
+238727 20:06:05.944107 rt_sigprocmask(SIG_BLOCK, NULL, [], 8) = 0
+238727 20:06:05.944159 rt_sigprocmask(SIG_BLOCK, NULL, [], 8) = 0
+238727 20:06:05.944205 rt_sigprocmask(SIG_BLOCK, NULL, [], 8) = 0
+238727 20:06:05.944252 rt_sigprocmask(SIG_BLOCK, NULL, [], 8) = 0
+238727 20:06:05.944297 rt_sigprocmask(SIG_BLOCK, NULL, [], 8) = 0
+238727 20:06:05.944340 rt_sigprocmask(SIG_BLOCK, NULL, [], 8) = 0
+238727 20:06:05.944384 rt_sigprocmask(SIG_BLOCK, NULL, [], 8) = 0
+238727 20:06:05.944427 rt_sigprocmask(SIG_BLOCK, NULL, [], 8) = 0
+238727 20:06:05.944468 rt_sigprocmask(SIG_BLOCK, NULL, [], 8) = 0
+238727 20:06:05.944511 rt_sigprocmask(SIG_BLOCK, NULL, [], 8) = 0
+238727 20:06:05.944557 rt_sigprocmask(SIG_BLOCK, NULL, [], 8) = 0
+238727 20:06:05.944605 rt_sigprocmask(SIG_BLOCK, NULL, [], 8) = 0
+238727 20:06:05.944650 rt_sigprocmask(SIG_BLOCK, NULL, [], 8) = 0
+238727 20:06:05.944694 rt_sigprocmask(SIG_BLOCK, NULL, [], 8) = 0
+238727 20:06:05.944739 rt_sigprocmask(SIG_BLOCK, NULL, [], 8) = 0
+238727 20:06:05.944797 rt_sigprocmask(SIG_BLOCK, NULL, [], 8) = 0
+238727 20:06:05.944854 rt_sigprocmask(SIG_BLOCK, NULL, [], 8) = 0
+238727 20:06:05.944900 rt_sigprocmask(SIG_BLOCK, NULL, [], 8) = 0
+238727 20:06:05.944959 rt_sigprocmask(SIG_BLOCK, NULL, [], 8) = 0
+238727 20:06:05.945002 rt_sigprocmask(SIG_BLOCK, NULL, [], 8) = 0
+238727 20:06:05.945044 rt_sigprocmask(SIG_BLOCK, NULL, [], 8) = 0
+238727 20:06:05.945089 rt_sigprocmask(SIG_BLOCK, NULL, [], 8) = 0
+238727 20:06:05.945143 rt_sigprocmask(SIG_BLOCK, NULL, [], 8) = 0
+238727 20:06:05.945187 rt_sigprocmask(SIG_BLOCK, NULL, [], 8) = 0
+238727 20:06:05.945229 rt_sigprocmask(SIG_BLOCK, NULL, [], 8) = 0
+238727 20:06:05.945270 rt_sigprocmask(SIG_BLOCK, NULL, [], 8) = 0
+238727 20:06:05.945312 rt_sigprocmask(SIG_BLOCK, NULL, [], 8) = 0
+238727 20:06:05.945355 rt_sigprocmask(SIG_BLOCK, NULL, [], 8) = 0
+238727 20:06:05.945399 rt_sigprocmask(SIG_BLOCK, NULL, [], 8) = 0
+238727 20:06:05.945449 rt_sigprocmask(SIG_BLOCK, NULL, [], 8) = 0
+238727 20:06:05.945494 rt_sigprocmask(SIG_BLOCK, NULL, [], 8) = 0
+238727 20:06:05.945538 rt_sigprocmask(SIG_BLOCK, NULL, [], 8) = 0
+238727 20:06:05.945580 rt_sigprocmask(SIG_BLOCK, NULL, [], 8) = 0
+238727 20:06:05.945623 rt_sigprocmask(SIG_BLOCK, NULL, [], 8) = 0
+238727 20:06:05.945677 rt_sigprocmask(SIG_BLOCK, NULL, [], 8) = 0
+238727 20:06:05.945725 rt_sigprocmask(SIG_BLOCK, NULL, [], 8) = 0
+238727 20:06:05.945780 rt_sigprocmask(SIG_BLOCK, NULL, [], 8) = 0
+238727 20:06:05.945832 rt_sigprocmask(SIG_BLOCK, NULL, [], 8) = 0
+238727 20:06:05.945877 rt_sigprocmask(SIG_BLOCK, NULL, [], 8) = 0
+238727 20:06:05.945949 rt_sigprocmask(SIG_BLOCK, NULL, [], 8) = 0
+238727 20:06:05.946010 rt_sigprocmask(SIG_BLOCK, NULL, [], 8) = 0
+238727 20:06:05.946069 rt_sigprocmask(SIG_BLOCK, NULL, [], 8) = 0
+238727 20:06:05.946796 rt_sigprocmask(SIG_BLOCK, NULL, [], 8) = 0
+238727 20:06:05.946991 rt_sigprocmask(SIG_BLOCK, [CHLD], [], 8) = 0
+238727 20:06:05.947014 rt_sigprocmask(SIG_SETMASK, [], NULL, 8) = 0
+238727 20:06:05.947035 rt_sigprocmask(SIG_BLOCK, NULL, [], 8) = 0
+238727 20:06:05.947055 rt_sigprocmask(SIG_BLOCK, [INT TERM CHLD], [], 8) = 0
+238727 20:06:05.947075 rt_sigaction(SIGTERM, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=SA_RESTORER, sa_restorer=0x7747296421a0}, {sa_handler=SIG_IGN, sa_mask=[], sa_flags=SA_RESTORER, sa_restorer=0x7747296421a0}, 8) = 0
+238727 20:06:05.947101 rt_sigprocmask(SIG_BLOCK, ~[], [INT TERM CHLD], 8) = 0
+238727 20:06:05.947124 clone(child_stack=NULL, flags=CLONE_CHILD_CLEARTID|CLONE_CHILD_SETTID|SIGCHLD, child_tidptr=0x77472983ca10) = 238735
+238727 20:06:05.947488 rt_sigprocmask(SIG_SETMASK, [INT TERM CHLD], NULL, 8) = 0
+238727 20:06:05.947512 rt_sigaction(SIGTERM, {sa_handler=SIG_IGN, sa_mask=[], sa_flags=SA_RESTORER, sa_restorer=0x7747296421a0}, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=SA_RESTORER, sa_restorer=0x7747296421a0}, 8) = 0
+238727 20:06:05.947554 rt_sigprocmask(SIG_SETMASK, [], NULL, 8) = 0
+238727 20:06:05.947576 rt_sigaction(SIGCHLD, {sa_handler=0x63f003d72de0, sa_mask=[], sa_flags=SA_RESTORER|SA_RESTART, sa_restorer=0x7747296421a0} <unfinished ...>
+238735 20:06:05.947583 rt_sigprocmask(SIG_SETMASK, [INT TERM CHLD] <unfinished ...>
+238727 20:06:05.947589 <... rt_sigaction resumed>, {sa_handler=0x63f003d72de0, sa_mask=[], sa_flags=SA_RESTORER|SA_RESTART, sa_restorer=0x7747296421a0}, 8) = 0
+238735 20:06:05.947594 <... rt_sigprocmask resumed>, NULL, 8) = 0
+238727 20:06:05.947634 rt_sigprocmask(SIG_BLOCK, [INT], [], 8) = 0
+238727 20:06:05.947662 read(3 <unfinished ...>
+238735 20:06:05.947678 rt_sigprocmask(SIG_SETMASK, [], NULL, 8) = 0
+238735 20:06:05.947700 rt_sigaction(SIGTSTP, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=SA_RESTORER, sa_restorer=0x7747296421a0}, {sa_handler=SIG_IGN, sa_mask=[], sa_flags=SA_RESTORER, sa_restorer=0x7747296421a0}, 8) = 0
+238735 20:06:05.947721 rt_sigaction(SIGTTIN, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=SA_RESTORER, sa_restorer=0x7747296421a0}, {sa_handler=SIG_IGN, sa_mask=[], sa_flags=SA_RESTORER, sa_restorer=0x7747296421a0}, 8) = 0
+238735 20:06:05.947742 rt_sigaction(SIGTTOU, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=SA_RESTORER, sa_restorer=0x7747296421a0}, {sa_handler=SIG_IGN, sa_mask=[], sa_flags=SA_RESTORER, sa_restorer=0x7747296421a0}, 8) = 0
+238735 20:06:05.947796 rt_sigaction(SIGINT, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=SA_RESTORER, sa_restorer=0x7747296421a0}, {sa_handler=0x63f003d9a330, sa_mask=[], sa_flags=SA_RESTORER, sa_restorer=0x7747296421a0}, 8) = 0
+238735 20:06:05.947851 rt_sigaction(SIGQUIT, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=SA_RESTORER, sa_restorer=0x7747296421a0}, {sa_handler=SIG_IGN, sa_mask=[], sa_flags=SA_RESTORER, sa_restorer=0x7747296421a0}, 8) = 0
+238735 20:06:05.947872 rt_sigaction(SIGTERM, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=SA_RESTORER, sa_restorer=0x7747296421a0}, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=SA_RESTORER, sa_restorer=0x7747296421a0}, 8) = 0
+238735 20:06:05.947893 rt_sigaction(SIGCHLD, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=SA_RESTORER|SA_RESTART, sa_restorer=0x7747296421a0}, {sa_handler=0x63f003d72de0, sa_mask=[], sa_flags=SA_RESTORER|SA_RESTART, sa_restorer=0x7747296421a0}, 8) = 0
+238735 20:06:05.947914 rt_sigaction(SIGCHLD, {sa_handler=0x63f003d72de0, sa_mask=[], sa_flags=SA_RESTORER|SA_RESTART, sa_restorer=0x7747296421a0}, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=SA_RESTORER|SA_RESTART, sa_restorer=0x7747296421a0}, 8) = 0
+238735 20:06:05.947951 rt_sigaction(SIGINT, {sa_handler=0x63f003d9a7f0, sa_mask=[], sa_flags=SA_RESTORER, sa_restorer=0x7747296421a0}, {sa_handler=SIG_DFL, sa_mask=[], sa_flags=SA_RESTORER, sa_restorer=0x7747296421a0}, 8) = 0
+238735 20:06:05.948202 rt_sigprocmask(SIG_BLOCK, NULL, [], 8) = 0
+238735 20:06:05.948465 write(1, "shopt -u nullglob\n", 18) = 18
+238727 20:06:05.948498 <... read resumed>, "shopt -u nullglob\n", 4096) = 18
+238727 20:06:05.948515 read(3 <unfinished ...>
+238735 20:06:05.948639 exit_group(1)    = ?
+238727 20:06:05.948898 <... read resumed>, "", 4096) = 0
+238735 20:06:05.948904 +++ exited with 1 +++
+238727 20:06:05.948914 --- SIGCHLD {si_signo=SIGCHLD, si_code=CLD_EXITED, si_pid=238735, si_uid=1000, si_status=1, si_utime=0, si_stime=0} ---
+238727 20:06:05.948942 wait4(-1, [{WIFEXITED(s) && WEXITSTATUS(s) == 1}], WNOHANG, NULL) = 238735
+238727 20:06:05.948974 wait4(-1, 0x7ffc598d9b90, WNOHANG, NULL) = -1 ECHILD (No child processes)
+238727 20:06:05.948996 rt_sigreturn({mask=[INT]}) = 0
+238727 20:06:05.949053 rt_sigprocmask(SIG_SETMASK, [], NULL, 8) = 0
+238727 20:06:05.949072 rt_sigprocmask(SIG_BLOCK, [CHLD], [], 8) = 0
+238727 20:06:05.949092 rt_sigaction(SIGINT, {sa_handler=0x63f003d6ee10, sa_mask=[], sa_flags=SA_RESTORER, sa_restorer=0x7747296421a0}, {sa_handler=0x63f003d9a330, sa_mask=[], sa_flags=SA_RESTORER, sa_restorer=0x7747296421a0}, 8) = 0
+238727 20:06:05.949113 rt_sigaction(SIGINT, {sa_handler=0x63f003d9a330, sa_mask=[], sa_flags=SA_RESTORER, sa_restorer=0x7747296421a0}, {sa_handler=0x63f003d6ee10, sa_mask=[], sa_flags=SA_RESTORER, sa_restorer=0x7747296421a0}, 8) = 0
+238727 20:06:05.949135 rt_sigprocmask(SIG_SETMASK, [], NULL, 8) = 0
+238727 20:06:05.949157 rt_sigprocmask(SIG_BLOCK, [CHLD], [], 8) = 0
+238727 20:06:05.949177 rt_sigprocmask(SIG_SETMASK, [], NULL, 8) = 0
+238727 20:06:05.949554 read(3, "#\n# Bash completion for grub\n#\n#"..., 11510) = 11510
+238727 20:06:05.949619 rt_sigprocmask(SIG_BLOCK, NULL, [], 8) = 0
+238727 20:06:05.951312 ioctl(1, TCGETS2, 0x7ffc598da7f0) = -1 ENOTTY (Inappropriate ioctl for device)
+238727 20:06:05.951340 write(1, "grub-set-default is /run/current"..., 64) = 64
+238727 20:06:05.952900 write(1, "grub-reboot is /run/current-syst"..., 54) = 54
+238727 20:06:05.954246 write(1, "grub-editenv is /run/current-sys"..., 56) = 56
+238727 20:06:05.955589 write(1, "grub-mkconfig is /run/current-sy"..., 58) = 58
+238727 20:06:05.957042 write(1, "grub-bios-setup is /run/current-"..., 62) = 62
+238727 20:06:05.958365 write(1, "grub-sparc64-setup is /run/curre"..., 68) = 68
+238727 20:06:05.959758 write(1, "grub-install is /run/current-sys"..., 56) = 56
+238727 20:06:05.961161 write(1, "grub-mkfont is /run/current-syst"..., 54) = 54
+238727 20:06:05.962540 write(1, "grub-mkrescue is /run/current-sy"..., 58) = 58
+238727 20:06:05.964058 write(1, "grub-mkimage is /run/current-sys"..., 56) = 56
+238727 20:06:05.965448 write(1, "grub-mkpasswd-pbkdf2 is /run/cur"..., 72) = 72
+238727 20:06:05.966873 write(1, "grub-probe is /run/current-syste"..., 52) = 52
+238727 20:06:05.968234 write(1, "grub-script-check is /run/curren"..., 66) = 66
+238727 20:06:05.968529 rt_sigprocmask(SIG_BLOCK, NULL, [], 8) = 0
+238727 20:06:05.968690 read(3, "\nset +H\nset +o history\nPS1= PS2="..., 204) = 204
+238727 20:06:05.968740 rt_sigprocmask(SIG_BLOCK, NULL, [], 8) = 0
+238727 20:06:05.968912 read(3, "tail -f /tmp/check-nix-de69.log\n"..., 11046) = 11046
+238727 20:06:05.969019 read(3, "tail -f /tmp/check-nix-de69.log\n"..., 11046) = 11046
+238727 20:06:05.969176 ioctl(255, TCGETS2, {c_iflag=ICRNL|IXON, c_oflag=NL0|CR0|TAB0|BS0|VT0|FF0|OPOST|ONLCR, c_cflag=B38400|CS8|CREAD, c_lflag=ISIG|ICANON|ECHO|ECHOE|ECHOK|IEXTEN|ECHOCTL|ECHOKE, ...}) = 0
+238727 20:06:05.969214 ioctl(255, TIOCGWINSZ, {ws_row=24, ws_col=80, ws_xpixel=0, ws_ypixel=0}) = 0
+238727 20:06:05.969242 rt_sigaction(SIGINT, {sa_handler=0x63f003d9a330, sa_mask=[], sa_flags=SA_RESTORER, sa_restorer=0x7747296421a0}, {sa_handler=0x63f003d9a330, sa_mask=[], sa_flags=SA_RESTORER, sa_restorer=0x7747296421a0}, 8) = 0
+238727 20:06:05.969270 rt_sigprocmask(SIG_BLOCK, NULL, [], 8) = 0
+238727 20:06:05.969411 write(1, "0\0000\0/tmp/nix-shell-87726-2621136"..., 146) = 146
+238727 20:06:05.969503 read(0, "__tp_seq=1; __tp_restore \"$__tp_"..., 1024) = 93
+238727 20:06:05.970159 rt_sigprocmask(SIG_BLOCK, NULL, [], 8) = 0
+238727 20:06:05.970189 write(1, "RUNNING\n", 8) = 8
+238727 20:06:05.970320 --- SIGINT {si_signo=SIGINT, si_code=SI_KERNEL} ---
+238727 20:06:05.970337 rt_sigreturn({mask=[]}) = -1 ENOENT (No such file or directory)
+238727 20:06:05.970365 rt_sigprocmask(SIG_BLOCK, [CHLD TSTP TTIN TTOU], [], 8) = 0
+238727 20:06:05.970385 ioctl(255, TIOCSPGRP, [238727]) = 0
+238727 20:06:05.970409 rt_sigprocmask(SIG_SETMASK, [], NULL, 8) = 0
+238727 20:06:05.970428 rt_sigprocmask(SIG_SETMASK, [], NULL, 8) = 0
+238727 20:06:05.970548 write(2, "\n", 1) = 1
+238727 20:06:05.970578 rt_sigaction(SIGINT, {sa_handler=0x63f003d9a330, sa_mask=[], sa_flags=SA_RESTORER, sa_restorer=0x7747296421a0}, {sa_handler=0x63f003d9a330, sa_mask=[], sa_flags=SA_RESTORER, sa_restorer=0x7747296421a0}, 8) = 0
+238727 20:06:05.970601 rt_sigprocmask(SIG_SETMASK, [], NULL, 8) = 0
+238727 20:06:05.970624 rt_sigprocmask(SIG_BLOCK, NULL, [], 8) = 0
+238727 20:06:05.970760 write(1, "1\000130\0/tmp/nix-shell-87726-26211"..., 148) = 148
+238727 20:06:05.970857 read(0

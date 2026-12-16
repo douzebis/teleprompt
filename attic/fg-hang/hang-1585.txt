@@ -1,0 +1,9 @@
+phase fg_echo, 0 presses, no report
+bash pid 771399, terminal foreground group 771399
+reports so far: [(2, 1, '/home/experiment/code/teleprompt-research/fg-hang')]
+process tree (pid ppid pgid sid tpgid stat wchan args):
+ 771399  749784  771399  771399  771399 Ss+  anon_pipe_read           bash --noprofile --noediting --rcfile /home/experiment/code/teleprompt-research/fg-hang/rc_c.bash -i
+ 771414  771399  771414  771399  771399 T    do_signal_stop           bash --noprofile --noediting --rcfile /home/experiment/code/teleprompt-research/fg-hang/rc_c.bash -i
+  771399: State:S SigPnd:0000000000000000 ShdPnd:0000000000000000 SigBlk:0000000000000000 SigIgn:0000000000384004 SigCgt:000000004b813efb
+  771414: State:T SigPnd:0000000000000000 ShdPnd:0000000000000000 SigBlk:0000000000000000 SigIgn:0000000000000004 SigCgt:000000004b813efb
+session output (last 600 bytes): b'bash: fg: current: no such job\r\n'

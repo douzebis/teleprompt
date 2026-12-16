@@ -1,0 +1,8 @@
+progress: 250 trials, 98 s
+progress: 500 trials, 192 s
+progress: 750 trials, 286 s
+progress: 1000 trials, 382 s
+progress: 1250 trials, 482 s
+progress: 1500 trials, 576 s
+trial 1585: HANG in fg_echo, see /home/experiment/code/teleprompt-research/fg-hang/hang-1585.txt
+exit 0

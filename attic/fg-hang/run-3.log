@@ -1,0 +1,4 @@
+started 2026-12-15 23:58:39
+progress: 250 trials, 97 s
+trial 388: HANG in fg_echo, see /home/experiment/code/teleprompt-research/fg-hang/hang-388.txt
+exit 0

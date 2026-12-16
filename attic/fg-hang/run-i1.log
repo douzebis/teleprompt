@@ -1,0 +1,12 @@
+started 2026-12-16 17:15:22
+progress: 500 trials, 284 s, {1: 219, 2: 232, 'stuck': 49}
+progress: 1000 trials, 560 s, {1: 471, 2: 424, 'stuck': 105}
+progress: 1500 trials, 800 s, {1: 794, 2: 536, 'stuck': 170}
+progress: 2000 trials, 1044 s, {1: 1102, 2: 665, 'stuck': 233}
+progress: 2500 trials, 1298 s, {1: 1385, 2: 824, 'stuck': 291}
+progress: 3000 trials, 1602 s, {1: 1580, 2: 1077, 'stuck': 343}
+progress: 3500 trials, 1930 s, {1: 1777, 2: 1317, 'stuck': 406}
+progress: 4000 trials, 2226 s, {1: 1958, 2: 1592, 'stuck': 450}
+progress: 4500 trials, 2546 s, {1: 2135, 2: 1861, 'stuck': 504}
+done: 5000 trials, 2865 s, presses: {1: 2320, 2: 2120, 'stuck': 560}
+exit 0

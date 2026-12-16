@@ -126,18 +126,13 @@ A note with the analysis and a tested partial fix was forwarded by the
 maintainer to Fable, to confirm and file upstream (bug-bash). It is not
 teleprompt's to file.
 
-The research files are kept outside the repository, in
-`/home/experiment/code/teleprompt-research/` (280 MB, not versioned):
-
-| path | what |
-|---|---|
-| `bash-sigint-fork-race-note.md`, `.diff` | the note for Fable, and its patch |
-| `session-research/` | the session harness (`harness.py`, `rc_c.bash`, `tests.py`), the hang tools (`verify_hang.py`, `hangstats.py`, `capture_owner.py`, `fgcase.py`), `traces/`, Bash 5.3's source, the logs |
-| `editor-research/` | the `rustyline` test program and its screen checks (D2) |
-| `bash-devel/`, `bash-patched/` | Bash's `devel` branch (2fa8a80), built, without and with the patch |
-
-The note itself names the copies in the previous session's scratchpad,
-which may be gone; the files are the same here.
+The research worth keeping is versioned in `attic/` (its README lists
+what each part is): the note for Fable and its patch, the session and
+editor research, and `fg-hang/` (the Ctrl-Z then fg bug, its RUNLOG,
+captures and teleprompt's workaround). The working copy, with Bash's
+sources and builds besides (devel 2fa8a80, without and with the patch;
+280 MB, not versioned), is `/home/experiment/code/teleprompt-research/`;
+the scripts' paths point there.
 
 ## The prototype
 

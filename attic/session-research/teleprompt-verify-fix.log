@@ -1,0 +1,3 @@
+/tmp/nix-shell-87726-2621136530/claude-1000/-home-experiment-code-teleprompt/5508ad07-2ce6-4885-91d1-16777cde1cb8/scratchpad/bash-devel/bash: 29/100 hung after one Ctrl-C; terminal owned by {'bash': 0, 'sleep': 29}
+/tmp/nix-shell-87726-2621136530/claude-1000/-home-experiment-code-teleprompt/5508ad07-2ce6-4885-91d1-16777cde1cb8/scratchpad/bash-patched/bash: 27/100 hung after one Ctrl-C; terminal owned by {'bash': 0, 'sleep': 27}
+/tmp/nix-shell-87726-2621136530/claude-1000/-home-experiment-code-teleprompt/5508ad07-2ce6-4885-91d1-16777cde1cb8/scratchpad/bash-patched/bash: 13/100 hung after one Ctrl-C; terminal owned by {'bash': 0, 'sleep': 13}

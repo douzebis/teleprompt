@@ -1,0 +1,9 @@
+== ../bash-devel/bash
+hangs 12 in 49 trials
+owner=bash; 1
+owner=child; 11
+recovered: 11 stuck: 1
+== ../bash-patched/bash
+hangs 12 in 144 trials
+owner=child; 12
+recovered: 12 stuck: 0

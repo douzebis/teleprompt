@@ -1,0 +1,6 @@
+1797362143.569930 report [(0, 0, '/tmp/nix-shell-87726-2621136530/claude-1000/-home-experiment-code-teleprompt/5508ad07-2ce6-4885-91d1-16777cde1cb8/scratchpad/session-research')]
+1797362143.569997 cmd-sent seq=1 'sleep 100'
+1797362143.570001 key-write b'\x03'
+1797362143.570046 pty-out b'^C'
+1797362143.570290 pty-out b'\r\n'
+1797362143.570553 report [(0, 130, '/tmp/nix-shell-87726-2621136530/claude-1000/-home-experiment-code-teleprompt/5508ad07-2ce6-4885-91d1-16777cde1cb8/scratchpad/session-research')]

@@ -1,0 +1,40 @@
+diff --git a/execute_cmd.c b/execute_cmd.c
+index a7f6d79..03cdd4d 100644
+--- a/execute_cmd.c
++++ b/execute_cmd.c
+@@ -6100,6 +6100,18 @@ execute_disk_command (WORD_LIST *words, REDIRECT *redirects, char *command_line,
+       restore_original_signals ();
+       subshell_environment &= ~SUBSHELL_IGNTRAP;
+ 
++      /* A keyboard interrupt that arrived between the fork and here, while
++	 this child was still in the shell's process group, was caught by
++	 the handler inherited from the shell, which only sets
++	 interrupt_state; exec would then discard it.  Deliver it now that
++	 SIGINT has its original disposition, so the command receives the
++	 interrupt the user typed. */
++      if (async == 0 && interrupt_state)
++	{
++	  interrupt_state = 0;
++	  kill (getpid (), SIGINT);
++	}
++
+ #if defined (JOB_CONTROL)
+       FREE (p);
+ #endif
+@@ -6214,7 +6226,15 @@ execute_disk_command (WORD_LIST *words, REDIRECT *redirects, char *command_line,
+   else
+     {
+ parent_return:
+-      QUIT;
++      /* Don't act on an interrupt between forking a foreground child and
++	 registering it as a job (stop_pipeline).  Throwing to the top level
++	 here leaves the child unregistered with already_making_children
++	 set, takes the terminal back from it, and the next simple command
++	 then adopts the child and waits for it, with the terminal possibly
++	 the shell's: further interrupts go to the shell, not the child.
++	 The interrupt stays pending and is acted on once the job exists. */
++      if (async || already_making_children == 0)
++	QUIT;
+ 
+       /* Make sure that the pipes are closed in the parent. */
+       close_pipes (pipe_in, pipe_out);

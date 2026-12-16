@@ -1,0 +1,14 @@
+Traceback (most recent call last):
+  File "/home/experiment/code/teleprompt-research/fg-hang/fgcapture.py", line 164, in <module>
+    main()
+    ~~~~^^
+  File "/home/experiment/code/teleprompt-research/fg-hang/fgcapture.py", line 141, in main
+    s.wait_output(b"sleep 100", limit=5)
+    ~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/experiment/code/teleprompt-research/fg-hang/harness.py", line 229, in wait_output
+    self.wait_until(lambda: needle in self.out or self.exit_status is not None, limit)
+    ~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/experiment/code/teleprompt-research/fg-hang/harness.py", line 214, in wait_until
+    raise Hang()
+harness.Hang
+exit 1
