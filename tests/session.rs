@@ -253,7 +253,8 @@ fn item_7_ctrl_z_stops_a_job_and_fg_resumes_it() {
     let Some(Outcome::Ran(report)) = &r.outcome else {
         panic!("{:?}", r.outcome)
     };
-    assert_eq!(report.status, 148);
+    // 128 + SIGTSTP, whose number differs (20 on Linux, 18 on macOS).
+    assert_eq!(report.status, 128 + libc::SIGTSTP);
     let stopped = report.stopped.as_ref().expect("the stopped jobs");
     assert_eq!(stopped.jobs, [1]);
     assert!(stopped.current);
@@ -355,8 +356,12 @@ fn a_program_that_never_answers_is_refused_in_time() {
 
 /// A Ctrl-C typed with Enter, as teleprompt sends it: the step, then the
 /// key at once. Held until Bash has read the step's line, it interrupts the
-/// step (130), or comes too late to (0, the mark shown); it never cuts the
-/// line, so the step is never discarded, and the session carries on.
+/// step (130) or comes after it ended (0); it never cuts the line: no step
+/// is discarded, no fragment of a line runs (it would fail as an unknown
+/// command or a syntax error), and the session carries on. A completed
+/// step's output may be missing: the terminal flushes its output queue
+/// when it turns a Ctrl-C into SIGINT (POSIX, unless NOFLSH), as a real
+/// terminal does.
 #[test]
 fn a_ctrl_c_typed_with_enter_never_cuts_the_line() {
     let mut s = start();
@@ -365,15 +370,13 @@ fn a_ctrl_c_typed_with_enter_never_cuts_the_line() {
         s.send(1, &format!("echo MARK-{i}-")).unwrap();
         s.keys(b"\x03").unwrap();
         let r = wait(&mut s, |_, _| true);
-        let shown = r.out.contains(&format!("MARK-{i}-"));
         match r.outcome {
             Some(Outcome::Ran(ref report)) if report.status == 130 => interrupted += 1,
-            Some(Outcome::Ran(ref report)) => {
-                assert_eq!(report.status, 0, "{:?}", r.out);
-                assert!(shown, "completed without output: {:?}", r.out);
-                completed += 1;
-            }
-            other => panic!("step {i}: {other:?}, output {:?}", r.out),
+            Some(Outcome::Ran(ref report)) if report.status == 0 => completed += 1,
+            ref other => panic!("step {i}: {other:?}, output {:?}", r.out),
+        }
+        for fragment in ["command not found", "syntax error", "unexpected"] {
+            assert!(!r.out.contains(fragment), "step {i}: {:?}", r.out);
         }
         assert!(run(&mut s, "echo after").out.contains("after"));
     }

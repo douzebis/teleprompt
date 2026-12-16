@@ -116,7 +116,13 @@ __tp_report() {
     __tp_st=$?
     __tp_idle
     local jobs=
-    if [[ $__tp_st == 148 ]]; then jobs=$(__tp_stopped_jobs); fi
+    # Stopped: 128 + a stop signal's number, which differs between systems
+    # (SIGTSTP is 20 on Linux, 18 on macOS); Bash names it.
+    if ((__tp_st > 128)); then
+        case $(builtin kill -l "$__tp_st" 2>/dev/null) in
+        TSTP | STOP | TTIN | TTOU) jobs=$(__tp_stopped_jobs) ;;
+        esac
+    fi
     builtin printf 'R\0%s\0%s\0%s\0%s\0' "$__tp_seq" "$__tp_st" "$PWD" "$jobs" >&201
 }
 PROMPT_COMMAND=__tp_report
@@ -237,7 +243,8 @@ pub struct Report {
     pub seq: u64,
     pub status: i32,
     pub pwd: PathBuf,
-    /// After a step that ended stopped (status 148).
+    /// After a step that ended stopped (128 + the stop signal's number:
+    /// 148 for SIGTSTP on Linux, 146 on macOS).
     pub stopped: Option<Stopped>,
 }
 

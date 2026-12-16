@@ -310,7 +310,9 @@ is not used, because macOS terminals don't send it by default.
     its status and `$PWD`, NUL-terminated (no Bash string contains NUL)
     on a second private pipe, on a high file descriptor, out of the way
     of a deck's `exec 3>…`. After a step that ended
-    stopped (status 148), the report adds the session's stopped jobs:
+    stopped (128 + a stop signal's number, which Bash names with `kill
+    -l`: SIGTSTP gives 148 on Linux, 146 on macOS), the report adds the
+    session's stopped jobs:
     whether Bash has a live current job, and the numbers of the stopped
     jobs. Bash prints job numbers only as the `[N]` heading a `jobs`
     line, so they are read there, and each is verified: `jobs -p %N`
@@ -354,8 +356,12 @@ is not used, because macOS terminals don't send it by default.
 
     Checked by `a_ctrl_c_typed_with_enter_never_cuts_the_line`: 200
     steps each sent with a Ctrl-C right after, every step reporting
-    either interrupted (130) or completed with its output, on 5.1 and
-    5.3, 10 runs each.
+    either interrupted (130) or completed (0), none discarded, no
+    fragment run, on 5.1, 5.2 and 5.3. A completed step's output can be
+    missing: the terminal flushes its output queue when a Ctrl-C becomes
+    SIGINT (POSIX, unless `NOFLSH`), as any terminal does; the relay
+    keeps that, as it keeps every terminal setting (seen once on a CI
+    runner).
   - **A step thrown away before it started**, should one still be: its
     report would carry the previous step's number. On such a stale
     report teleprompt sends a sync line with a fresh number; Bash reads
