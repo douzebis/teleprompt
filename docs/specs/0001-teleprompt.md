@@ -269,7 +269,13 @@ is not used, because macOS terminals don't send it by default.
      stopped message detects this and names the job. (A Ctrl-Z slightly
      earlier is simply lost, the child still ignoring SIGTSTP; a second
      press works.) Reports with the analysis are being prepared for
-     upstream (`teleprompt-research/fg-hang/`);
+     upstream (`teleprompt-research/fg-hang/`). An interactive Bash
+     reading the terminal can also exit (status 130) after such a
+     Ctrl-C, its next read failing; the session's Bash reads a pipe and
+     survived it: 5,000 Ctrl-Cs aimed at the window on 5.3.9
+     (`intexit.py`, 2026-12-16), 560 of them leaving Bash stuck owning
+     the terminal, each recovered by the emergency stop's signals, the
+     session alive after every one;
   8. `exit` and `exec` end the session as in a shell (S7);
   9. `set -e` makes the session end at the next failing command, as in
      an interactive Bash; S7's restart offer then applies. The README
@@ -299,8 +305,13 @@ is not used, because macOS terminals don't send it by default.
     until Bash reports it). The function is in
     `teleprompt-research/fg-hang/stopped-jobs.bash`, tested on 5.1 and
     5.3 (no jobs, a running one, a stopped one with a fake `[9]` line,
-    jobs just killed); not yet observed in the bug state itself, which
-    takes a capture run.
+    jobs just killed), and in the bug state itself on 5.3.9
+    (`fgworkaround.py`, 2026-12-16: 1,159 trials, 3 bug states; each
+    time it answered "no current job, job 1 stopped", `fg` failed and
+    `fg %1` resumed the job; 1,156 normal states, plain `fg` resumed
+    each). In the bug state the resumed job's first Ctrl-C was lost
+    every time (the job is still a copy of Bash with its handlers,
+    item 7's first bug); the second ended it.
   - **A step is one input line:** its number, the restoration of the
     previous status (a function returning it, for item 3), and the
     step's text as a `$'…'` string with every byte escaped (`\xHH`),
