@@ -106,9 +106,13 @@ let
     sha256 = "154x9swf494mqwi4z8nbq2f0sp8pwp4fvx51lqzindjfbb9yxxv5";
   }) { system = pkgs.stdenv.hostPlatform.system; };
   nixos2311 = import (fetchTarball {
-    # nixos-23.11 @ 205fd4226592cc83fd4c0885a3e4c9c400efabb5, its last commit.
-    url = "https://github.com/NixOS/nixpkgs/archive/205fd4226592cc83fd4c0885a3e4c9c400efabb5.tar.gz";
-    sha256 = "1f5d2g1p6nfwycpmrnnmc2xmcszp804adp16knjvdkj8nz36y1fg";
+    # nixpkgs-23.11-darwin @ 7144d6241f02d171d25fba3edeaf15e0f2592105, its
+    # last commit: the darwin channel advances only once macOS is built, so
+    # its Bash is in the cache for macOS too (and for Linux, checked);
+    # nixos-23.11's last commit had none for macOS (built from source, an
+    # hour on CI).
+    url = "https://github.com/NixOS/nixpkgs/archive/7144d6241f02d171d25fba3edeaf15e0f2592105.tar.gz";
+    sha256 = "1lm7rkcbr7gg5zp62bga8iqyhg5hsvcly95hq0p3mcv7zq8n3wc2";
   }) { system = pkgs.stdenv.hostPlatform.system; };
 
   bashAt =
