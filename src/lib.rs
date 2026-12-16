@@ -3,6 +3,8 @@
 // SPDX-License-Identifier: MIT
 
 //! teleprompt's library: the parts of the program written so far
-//! (docs/specs/0001-teleprompt.md). The binary is still a stub.
+//! (docs/specs/0001-teleprompt.md). The binary parses its command line,
+//! and does nothing else yet.
 
+pub mod cli;
 pub mod emergency;

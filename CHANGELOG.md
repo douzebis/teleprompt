@@ -10,3 +10,8 @@ SPDX-License-Identifier: MIT
 
 - The repository: layout, license, Nix build, CI, the staged nixpkgs
   recipe, and the specification (`docs/specs/0001-teleprompt.md`).
+- The command line: the options, `--help`, `--version`, shell completion
+  (`TELEPROMPT_COMPLETE=bash|zsh|fish`) and the man page
+  (`TELEPROMPT_GEN_MAN=DIR`). Presenting a script isn't implemented yet.
+- Releases: from a tag, uploaded to crates.io after the nixpkgs recipe
+  builds and the maintainer approves (`docs/releasing.md`).

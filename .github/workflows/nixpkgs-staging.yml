@@ -1,0 +1,59 @@
+# SPDX-FileCopyrightText: 2026 Frederic Ruget <fred@atlant.is> (GitHub: @douzebis)
+#
+# SPDX-License-Identifier: MIT
+
+# The staged nixpkgs recipe, built as nixpkgs builds it, from the local
+# tree (spec 0002 S5, S7): against the main pin, and against the
+# nixos-unstable pin (nix/unstable.json), close to what the nixpkgs PR
+# builds against. On a push to main that can break it, at every release
+# tag, and by hand.
+
+name: nixpkgs staging
+
+on:
+  push:
+    branches: [main]
+    # Branch pushes only: a tag push ignores this filter, so every release
+    # tag builds the recipe whatever it changed.
+    paths:
+      - "nixpkgs/**"
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - "nix/unstable.json"
+      - ".github/workflows/nixpkgs-staging.yml"
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  staging:
+    name: Staged recipe (${{ matrix.os }})
+    if: github.repository == 'douzebis/teleprompt'
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-15]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install Nix
+        uses: DeterminateSystems/nix-installer-action@3138316df39ed29be04236d7ffc686fa525866aa # v23
+
+      - name: Build the staged recipe
+        run: nix-build -A nixpkgs-staging
+
+  staging-unstable:
+    name: Staged recipe on the nixos-unstable pin
+    if: github.repository == 'douzebis/teleprompt'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install Nix
+        uses: DeterminateSystems/nix-installer-action@3138316df39ed29be04236d7ffc686fa525866aa # v23
+
+      - name: Build the staged recipe
+        run: nix-build -A nixpkgs-staging-unstable

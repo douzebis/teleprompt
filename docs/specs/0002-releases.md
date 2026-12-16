@@ -6,7 +6,8 @@ SPDX-License-Identifier: MIT
 
 # 0002 — releases
 
-Status: draft
+Status: implemented
+Implemented in: 2026-12-16
 App: the release process (crates.io, nixpkgs)
 Refs: docs/specs/0001-teleprompt.md (S12: the repository, crates.io,
         the staged nixpkgs recipe; S1: the parser the recipe calls);
@@ -167,12 +168,12 @@ exist now; the workflows come with the parser (S7).
 
 ## Measured outcome
 
-Implemented 2026-12-16, except S7 (the staging workflows wait for 0001
-S1's parser) and test 6 (the first release).
+Implemented 2026-12-16, but for test 6 (the first release).
 
-- **S1–S6, S8:** `publish.yaml`, `nix.yaml`'s packaging step,
+- **S1–S8:** `publish.yaml`, `nix.yaml`'s packaging step,
   `release-shell`, `include`, `nixpkgs-staging` and `-unstable` (pin
-  2026-12-16), the version rule in `ci`, `docs/releasing.md`.
+  2026-12-16), the version rule in `ci`, the two staging workflows (with
+  0001 S1's parser), `docs/releasing.md`.
 - **Test plan:**
   1. The version check: `v0.1.0` at 0.1.0 passes; `v0.1.1` and
      `0.1.0-dev` fail, each with its message.
@@ -181,9 +182,10 @@ S1's parser) and test 6 (the first release).
      stops ("no token found").
   3. The release shell packages and builds the crate; it holds
      `src/`, `tests/`, `Cargo.*`, README, CHANGELOG, LICENSE, LICENSES.
-  4. `nixpkgs-staging` builds the vendored dependencies, the crate and
-     its tests (the emergency stop's fork tests pass in the sandbox),
-     then stops where expected: the stub binary can't generate the
-     completions. The version rule fails a staged 0.1.1 against
+  4. `nixpkgs-staging` and `-unstable` build the recipe in full: the
+     crate, its tests (the emergency stop's fork tests pass in the
+     sandbox), `versionCheckHook`, the three completion scripts and the
+     man page; `-unstable` also evaluates with today's nixos-unstable
+     passed in, as the weekly run does. The version rule fails a staged 0.1.1 against
      0.1.0-dev, and passes 0.1.0 against 0.1.0.
   5. `actionlint` and `shellcheck` pass.

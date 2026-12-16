@@ -27,7 +27,12 @@ include      = [
 ]
 
 [dependencies]
-libc = "0.2.191"
+clap          = { version = "4.6.10", features = ["derive", "env"] }
+# Pinned: completion comes from the unstable-dynamic feature, which
+# clap_complete exempts from semver (spec 0001 S1).
+clap_complete = { version = "=4.6.12", features = ["unstable-dynamic"] }
+clap_mangen   = "0.3.4"
+libc          = "0.2.191"
 
 [profile.release]
 lto = true

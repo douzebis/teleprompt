@@ -642,8 +642,8 @@ no. Nothing is decided by a short timeout.
   `rustPlatform.buildRustPackage (finalAttrs: …)`, `src` from the GitHub
   tag, `meta.changelog` through `src.rev`, completions and man page from
   the binary, `versionCheckHook`, `nix-update-script`. CI checks it with
-  nixfmt; a `nixpkgs-staging` build from the local tree is added with the
-  first release. It is submitted after the first release. Its tests that
+  nixfmt, and `nixpkgs-staging` builds it from the local tree (spec
+  0002 S5, S7). It is submitted after the first release. Its tests that
   need a pseudo-terminal run in the build where the sandbox allows it,
   or are skipped there with a reason.
 - **Versions:** `0.1.0` the first release; a CHANGELOG kept from the

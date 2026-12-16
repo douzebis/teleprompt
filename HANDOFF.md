@@ -54,21 +54,24 @@ the spec as a deliverable on a par with the code.
 | path | state |
 |---|---|
 | `docs/specs/0001-teleprompt.md` | the specification, **draft**, decisions D1–D10 approved; the session's driver (S4) and the editor (D2) settled by experiment |
+| `docs/specs/0002-releases.md`, `docs/releasing.md` | the release process, as prototools': tag, the nixpkgs gate, approval, trusted publishing; **implemented** but for the first release |
 | `instructions.md` | the standing rules: specs, commits, lints, REUSE, builds |
-| `src/main.rs` | a stub that says it isn't implemented and exits 2 |
+| `src/main.rs`, `src/cli.rs` | the command line (S1): options, `--help`, `--version`, completion (`TELEPROMPT_COMPLETE`), the man page (`TELEPROMPT_GEN_MAN`); presenting a script answers "not implemented", exit 1 |
 | `src/lib.rs`, `src/emergency.rs` | the emergency stop's process handling (S5, D10): trigger, foreground group, the step's process groups, the stop |
 | `tests/emergency.rs` | its tests, on real sessions and process groups |
-| `Cargo.toml`, `Cargo.lock` | the crate, `0.1.0-dev`, `libc` its one dependency, `rust-version = "1.85"` |
-| `default.nix`, `shell.nix` | crane build; `nix-build -A ci` runs fmt, clippy, tests, REUSE, nixfmt, the package; the dev shell adds `bash-5.1` (5.1.16, from NixOS 22.05), python3 with `pyte`, `ruff` |
-| `.github/workflows/nix.yaml` | CI: `nix-build -A ci` on Linux x86-64, Linux arm64, macOS; the declared Rust version with plain cargo |
-| `.github/workflows/publish.yaml` | release on a `v*` tag: verify, then publish to crates.io by trusted publishing, after approval in the `crates-io` environment |
+| `Cargo.toml`, `Cargo.lock` | the crate, `0.1.0-dev`: `clap`, `clap_complete` (pinned exactly), `clap_mangen`, `libc`; `rust-version = "1.85"`; `include` names what the crate holds |
+| `default.nix`, `shell.nix` | crane build; `nix-build -A ci` runs fmt, clippy, tests, REUSE, nixfmt, the staged version rule, the package; `release-shell`; `nixpkgs-staging` and `-unstable` (pin `nix/unstable.json`); the dev shell adds `bash-5.1` (5.1.16, from NixOS 22.05), python3 with `pyte`, `ruff` |
+| `.github/workflows/nix.yaml` | CI: `nix-build -A ci` on Linux x86-64, Linux arm64, macOS; the crate packaged; the declared Rust version with plain cargo |
+| `.github/workflows/nixpkgs-staging.yml`, `nixpkgs-unstable.yml` | the staged recipe built from the tree (pin and unstable pin), on changes and tags; weekly against today's nixos-unstable |
+| `.github/workflows/publish.yaml` | release on a `v*` tag: check the version, package, then publish to crates.io by trusted publishing after approval in the `crates-io` environment; resumable (`scripts/publish-crate`) |
 | `nixpkgs/pkgs/by-name/te/teleprompt/package.nix` | the staged recipe, hashes `lib.fakeHash` until the first tag |
-| `nixpkgs/README.md` | the recipe's conventions, and the release steps |
+| `nixpkgs/README.md` | the recipe's conventions; points to `docs/releasing.md` |
+| `attic/` | the research behind spec 0001, kept for memory (its README) |
 | `README.md` | an outline, aimed at adoption; the GIF's place marked |
 | `CHANGELOG.md`, `LICENSE`, `LICENSES/`, `REUSE.toml` | in place; `reuse lint` passes |
 
-On `main`, committed at the maintainer's word; not pushed (no GitHub
-repository yet).
+On `main`, committed at the maintainer's word, pushed to
+`github.com/douzebis/teleprompt` (public, created 2026-12-16).
 
 ## Open items, in order
 
@@ -94,24 +97,22 @@ repository yet).
      maintainer's direction behind them: user-friendly defaults, robust
      over clever, the format extended but close to native Bash.
    - **All decisions are made.**
-3. **Before the session is built on S4's design:** Ctrl-Z then `fg`
-   hung once in 1,000 runs on Bash 5.3, cause unknown. Investigate it to
-   the execution path (a hang caught in the act, strace timelines,
-   Bash's source), in the main session, with the maintainer following.
-   The research's harness and traces: see "The Bash Ctrl-C race" below.
-4. **The GitHub repository** `douzebis/teleprompt`: the maintainer
-   creates it. Then, on crates.io, trusted publishing for that
-   repository, workflow `publish.yaml`, environment `crates-io`; and on
-   GitHub, the `crates-io` environment with required approval, `v*` tags
-   only. The token used for the booking should be revoked (the
-   maintainer was told).
+3. ~~Ctrl-Z then `fg`~~: done 2026-12-16, a Bash bug, explained and
+   worked around (S4 item 7; `attic/fg-hang/RUNLOG.md`).
+4. **The GitHub repository:** created 2026-12-16; trusted publishing set
+   on crates.io by the maintainer. **The `crates-io` environment was not
+   found by GitHub's API (2026-12-16)**: it must exist, with required
+   approval and a `v*` tag rule, before the first tag
+   (`docs/releasing.md`, setup).
 5. **The implementation,** spec 0001 S1–S11, test by test (S12): the
    end-to-end tests through a pseudo-terminal are what proves the
-   display and the session behave.
+   display and the session behave. Done: S1's parser. Next: S2 (the
+   script), S4 (the session), S5 (the relay), S3 and S6 (the editor),
+   then the rest.
 6. **The README and the demo** (S13): `demo/readme.tape` for VHS,
    `nix-build -A readme-gif`, a still screenshot from kitty for the
    image splash, a sample deck in `demo/`.
-7. **Release 0.1.0:** the steps in `nixpkgs/README.md`; then the nixpkgs
+7. **Release 0.1.0:** the steps in `docs/releasing.md`; the nixpkgs
    PR (`teleprompt: init at 0.1.0`) with a PR description and a briefing
    for review, as the prototools PRs had (`../oss-prototools/nixpkgs/pr-*.md`
    are the models).

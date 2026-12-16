@@ -1,0 +1,36 @@
+# SPDX-FileCopyrightText: 2026 Frederic Ruget <fred@atlant.is> (GitHub: @douzebis)
+#
+# SPDX-License-Identifier: MIT
+
+# Every week, the staged nixpkgs recipe against today's nixos-unstable, not
+# the pin (spec 0002 S7). A failure is drift in nixpkgs, seen the week it
+# happens rather than at a release; the pin doesn't move until it is dealt
+# with. It changes nothing in the repository. GitHub mails a failed
+# scheduled run to whoever last changed the cron line below, and disables
+# the schedule after 60 days without activity in the repository.
+
+name: nixpkgs unstable drift
+
+on:
+  schedule:
+    - cron: "0 6 * * 1" # Mondays, 06:00 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  drift:
+    name: Staged recipe on today's nixos-unstable
+    if: github.repository == 'douzebis/teleprompt'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install Nix
+        uses: DeterminateSystems/nix-installer-action@3138316df39ed29be04236d7ffc686fa525866aa # v23
+
+      - name: Build the staged recipe
+        run: >-
+          nix-build -A nixpkgs-staging-unstable
+          --arg unstable 'fetchTarball "https://github.com/NixOS/nixpkgs/archive/nixos-unstable.tar.gz"'
