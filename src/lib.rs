@@ -9,5 +9,6 @@
 pub mod cli;
 pub mod emergency;
 pub mod lexer;
+pub mod relay;
 pub mod script;
 pub mod session;

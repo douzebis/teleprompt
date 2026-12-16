@@ -20,5 +20,11 @@ SPDX-License-Identifier: MIT
   one line each, a report after each (status, directory, stopped jobs),
   Bash 5.1 or later required and checked by its own report. `--version`
   also names the Bash teleprompt would run.
+- Running a command: teleprompt relays between the terminal and the
+  session byte for byte, the terminal's settings and size mirrored; after
+  a command, the modes it left on are reset, the partial line is closed,
+  and a failure or a stop is named (`[exit 3]`, `[stopped: job 1, fg
+  resumes it]`); keys a command left unread come back to the prompt; a
+  third Ctrl-C while Bash is stuck offers to stop the step's processes.
 - Releases: from a tag, uploaded to crates.io after the nixpkgs recipe
   builds and the maintainer approves (`docs/releasing.md`).

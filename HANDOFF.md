@@ -56,6 +56,7 @@ the spec as a deliverable on a par with the code.
 | `docs/specs/0001-teleprompt.md` | the specification, **draft**, decisions D1–D10 approved; the session's driver (S4) and the editor (D2) settled by experiment |
 | `docs/specs/0002-releases.md`, `docs/releasing.md` | the release process, as prototools': tag, the nixpkgs gate, approval, trusted publishing; **implemented** but for the first release |
 | `instructions.md` | the standing rules: specs, commits, lints, REUSE, builds |
+| `src/relay.rs` | running a command (S5): raw terminal, byte relay, mirroring, SIGWINCH, the handover with typeahead, mode resets, partial line, outcome line, the emergency stop's trigger and question |
 | `src/session.rs` | the Bash session (S4): pseudo-terminal, step and report pipes, RC, handshake, the contract; `probe` for `--version` |
 | `src/script.rs`, `src/lexer.rs` | the script (S2): commands, blocks, continuation as Bash reads it, load errors, saving with the shortest safe fence, siblings |
 | `src/main.rs`, `src/cli.rs` | the command line (S1): options, `--help`, `--version`, completion (`TELEPROMPT_COMPLETE`), the man page (`TELEPROMPT_GEN_MAN`); presenting a script answers "not implemented", exit 1 |
@@ -113,8 +114,10 @@ On `main`, committed at the maintainer's word, pushed to
    tested against Bash 5.1 and 5.3 in `tests/continuation.rs`); S4's
    session (`src/session.rs`, the contract in `tests/session.rs`, on 5.1
    and 5.3; keys held until a step began, SIGINT ignored between steps,
-   found by those tests). Next: S5 (the relay), S3 and S6 (the editor),
-   then the rest. Left for them: S2's comment coloring (S6), its `\ `
+   found by those tests); S5's relay (`src/relay.rs`, `tests/relay.rs`:
+   a pseudo-terminal pair plays the presenter's terminal). Next: S3 and
+   S6 (the editor, which takes the relay's typeahead and redraws the
+   command as run), then the rest. Left for them: S2's comment coloring (S6), its `\ `
    warning (S10); S4's init file and exit hooks run at quit (S7),
    `--doctor` (S9).
 6. **The README and the demo** (S13): `demo/readme.tape` for VHS,

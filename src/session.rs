@@ -204,18 +204,29 @@ pub struct Options {
     pub bash: OsString,
     /// Variables added to the session's environment.
     pub env: Vec<(OsString, OsString)>,
-    /// The pseudo-terminal's size (rows, columns).
-    pub size: (u16, u16),
+    /// The pseudo-terminal's size, in cells and pixels (S5: the real
+    /// terminal's).
+    pub size: libc::winsize,
+    /// The pseudo-terminal's settings (S5: the real terminal's, as they
+    /// were before teleprompt made it raw); the system's defaults if none.
+    pub termios: Option<libc::termios>,
     pub handshake_timeout: Duration,
 }
 
 impl Options {
-    /// The defaults: the Bash S4 names, 24 by 80, the handshake's timeout.
+    /// The defaults: the Bash S4 names, 24 by 80, the system's terminal
+    /// settings, the handshake's timeout.
     pub fn new() -> Self {
         Options {
             bash: std::env::var_os("TELEPROMPT_BASH").unwrap_or_else(|| "bash".into()),
             env: Vec::new(),
-            size: (24, 80),
+            size: libc::winsize {
+                ws_row: 24,
+                ws_col: 80,
+                ws_xpixel: 0,
+                ws_ypixel: 0,
+            },
+            termios: None,
             handshake_timeout: HANDSHAKE_TIMEOUT,
         }
     }
@@ -274,6 +285,9 @@ pub struct Session {
     bash: PathBuf,
     version: BashVersion,
     master: OwnedFd,
+    /// The terminal's other side, kept to read its settings and to take
+    /// back the keys a step left unread (S5's handover).
+    slave: OwnedFd,
     steps: File,
     reports: File,
     buf: Vec<u8>,
@@ -402,6 +416,18 @@ fn cloexec(fd: BorrowedFd<'_>) -> io::Result<()> {
     Ok(())
 }
 
+/// A terminal's settings.
+pub fn termios(fd: BorrowedFd<'_>) -> io::Result<libc::termios> {
+    // SAFETY: tcgetattr fills in a zeroed struct from a valid descriptor.
+    unsafe {
+        let mut t: libc::termios = std::mem::zeroed();
+        if libc::tcgetattr(fd.as_raw_fd(), &mut t) != 0 {
+            return Err(io::Error::last_os_error());
+        }
+        Ok(t)
+    }
+}
+
 fn nonblocking(fd: BorrowedFd<'_>) -> io::Result<()> {
     // SAFETY: plain fcntl on a valid descriptor.
     unsafe {
@@ -495,12 +521,7 @@ impl Session {
         })?;
 
         let (mut master, mut slave) = (0, 0);
-        let mut size = libc::winsize {
-            ws_row: options.size.0,
-            ws_col: options.size.1,
-            ws_xpixel: 0,
-            ws_ypixel: 0,
-        };
+        let mut size = options.size;
         // SAFETY: openpty fills in the two descriptors.
         let rc = unsafe {
             libc::openpty(
@@ -520,6 +541,12 @@ impl Session {
             unsafe { (OwnedFd::from_raw_fd(master), OwnedFd::from_raw_fd(slave)) };
         cloexec(master.as_fd())?;
         cloexec(slave.as_fd())?;
+        if let Some(termios) = &options.termios {
+            // SAFETY: sets a valid descriptor's settings from a valid struct.
+            if unsafe { libc::tcsetattr(slave.as_raw_fd(), libc::TCSANOW, termios) } != 0 {
+                return Err(io::Error::last_os_error().into());
+            }
+        }
 
         let (steps_r, steps_w) = pipe()?;
         let (reports_r, reports_w) = pipe()?;
@@ -577,7 +604,7 @@ impl Session {
             }
             Err(e) => return Err(e.into()),
         };
-        drop((slave, reports_w, rc_r));
+        drop((reports_w, rc_r));
 
         // The RC fits a pipe's buffer; a non-Bash program may never read
         // it, so a full pipe must not block.
@@ -602,6 +629,7 @@ impl Session {
                 full: String::new(),
             },
             master,
+            slave,
             steps: File::from(steps_w),
             reports: File::from(reports_r),
             buf: Vec::new(),
@@ -681,6 +709,90 @@ impl Session {
         self.master.as_fd()
     }
 
+    /// The descriptors to wait on with the keyboard: the terminal's output,
+    /// the reports. When either is readable, `next_event(Some(ZERO))`.
+    pub fn poll_fds(&self) -> [BorrowedFd<'_>; 2] {
+        [self.master.as_fd(), self.reports.as_fd()]
+    }
+
+    /// The pseudo-terminal's size.
+    pub fn size(&self) -> io::Result<libc::winsize> {
+        // SAFETY: TIOCGWINSZ fills in a zeroed struct from a valid descriptor.
+        unsafe {
+            let mut size: libc::winsize = std::mem::zeroed();
+            if libc::ioctl(self.master.as_raw_fd(), libc::TIOCGWINSZ as _, &mut size) != 0 {
+                return Err(io::Error::last_os_error());
+            }
+            Ok(size)
+        }
+    }
+
+    /// Resizes the pseudo-terminal (S5): its foreground job gets SIGWINCH.
+    pub fn set_size(&self, size: libc::winsize) -> io::Result<()> {
+        // SAFETY: sets a valid descriptor's size from a valid struct.
+        if unsafe { libc::ioctl(self.master.as_raw_fd(), libc::TIOCSWINSZ as _, &size) } != 0 {
+            return Err(io::Error::last_os_error());
+        }
+        Ok(())
+    }
+
+    /// The pseudo-terminal's interrupt character while its signals are on
+    /// (S5: the emergency stop counts it), or `None`.
+    pub fn interrupt_char(&self) -> io::Result<Option<u8>> {
+        let t = termios(self.slave.as_fd())?;
+        let c = t.c_cc[libc::VINTR];
+        Ok((t.c_lflag & libc::ISIG != 0 && c != 0).then_some(c))
+    }
+
+    /// The keys the last step left unread (S5's handover): those held
+    /// because the step never began, then those still in the terminal's
+    /// input queue, already echoed and line-edited by the terminal. Read
+    /// as readline would on taking the terminal over: line mode off for
+    /// the read, the settings then put back. Only between steps.
+    pub fn take_typeahead(&mut self) -> io::Result<Vec<u8>> {
+        if self.awaiting.is_some() {
+            return Err(io::Error::other("a step is running"));
+        }
+        let mut keys = std::mem::take(&mut self.held);
+        let fd = self.slave.as_raw_fd();
+        let saved = termios(self.slave.as_fd())?;
+        let mut raw = saved;
+        raw.c_lflag &= !(libc::ICANON | libc::ECHO);
+        raw.c_cc[libc::VMIN] = 0;
+        raw.c_cc[libc::VTIME] = 0;
+        // SAFETY: sets a valid descriptor's settings from a valid struct.
+        if unsafe { libc::tcsetattr(fd, libc::TCSANOW, &raw) } != 0 {
+            return Err(io::Error::last_os_error());
+        }
+        let mut chunk = [0u8; 1024];
+        let read = loop {
+            // SAFETY: reads into a valid buffer from a valid descriptor.
+            let n = unsafe { libc::read(fd, chunk.as_mut_ptr().cast(), chunk.len()) };
+            match n {
+                n if n > 0 => keys.extend_from_slice(&chunk[..n as usize]),
+                0 => break Ok(()),
+                _ => {
+                    let e = io::Error::last_os_error();
+                    if e.kind() == io::ErrorKind::Interrupted {
+                        continue;
+                    }
+                    break if e.kind() == io::ErrorKind::WouldBlock {
+                        Ok(())
+                    } else {
+                        Err(e)
+                    };
+                }
+            }
+        };
+        // SAFETY: as above, the saved settings.
+        let restored = unsafe { libc::tcsetattr(fd, libc::TCSANOW, &saved) };
+        read?;
+        if restored != 0 {
+            return Err(io::Error::last_os_error());
+        }
+        Ok(keys)
+    }
+
     /// The last report: status and working directory after the last step.
     pub fn last(&self) -> Option<&Report> {
         self.last.as_ref()
@@ -750,8 +862,9 @@ impl Session {
         Ok(self.seq)
     }
 
-    /// The next event, waiting at most `timeout` (`None`: until one comes).
-    /// Returns `Ok(None)` on timeout. After [`Event::Exited`], always
+    /// The next event, waiting at most `timeout` (`None`: until one comes;
+    /// zero: what is there now, without waiting). Returns `Ok(None)` on
+    /// timeout. After [`Event::Exited`], always
     /// `Ok(None)` at once.
     pub fn next_event(&mut self, timeout: Option<Duration>) -> io::Result<Option<Event>> {
         let deadline = timeout.map(|t| Instant::now() + t);
@@ -762,16 +875,7 @@ impl Session {
             if self.exited.is_some() {
                 return Ok(None);
             }
-            let left = match deadline {
-                Some(d) => {
-                    let now = Instant::now();
-                    if now >= d {
-                        return Ok(None);
-                    }
-                    Some(d - now)
-                }
-                None => None,
-            };
+            let left = deadline.map(|d| d.saturating_duration_since(Instant::now()));
             self.pump(left)?;
             for message in messages(&mut self.buf) {
                 self.take(message)?;
@@ -780,6 +884,10 @@ impl Session {
                 // Everything Bash wrote before it ended comes first.
                 self.drain_output();
                 self.queue.push_back(Event::Exited(status));
+            }
+            // Read at least once, then give up when time is up.
+            if self.queue.is_empty() && left == Some(Duration::ZERO) {
+                return Ok(None);
             }
         }
     }

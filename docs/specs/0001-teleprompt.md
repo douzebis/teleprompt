@@ -411,12 +411,22 @@ is not used, because macOS terminals don't send it by default.
   foreground job. teleprompt itself never receives them while a command
   runs.
 - **The terminal mirrored:** at start, the pseudo-terminal gets the real
-  terminal's settings and size, in cells and in pixels; the size again
-  on every SIGWINCH, at the prompt as during a command.
+  terminal's settings (as they were before teleprompt made it raw) and
+  size, in cells and in pixels; the size again on every SIGWINCH, at the
+  prompt as during a command.
 - **The handover:** keys read before the session reports the command's
   end belong to the command; keys read after belong to the line editor.
-  The report is the only switch, so keys typed ahead are neither lost
-  nor sent to the wrong side.
+  The report is the only switch. Keys the command left unread (typed
+  during a `sleep`, say) go to the line editor too, as typed at the
+  prompt: teleprompt reads them back from the pseudo-terminal's input
+  queue, as readline takes over a terminal, so `hello` typed during
+  `sleep 5` lands at the end of the next command, already echoed and
+  line-edited by the terminal, as in Bash; an Enter among them runs that
+  line. They never reach a later step's commands, which Bash itself
+  wouldn't allow: its prompt reads the terminal after every command line,
+  whereas the session's Bash reads its steps from a pipe. Within a step,
+  keys go to whichever of its commands reads the terminal next, as in
+  Bash.
 - **After it:**
   - **the partial line:** teleprompt writes as many spaces as the
     terminal is wide, then a carriage return and an erase to the end of
@@ -428,7 +438,9 @@ is not used, because macOS terminals don't send it by default.
   - **modes left behind:** teleprompt shows the cursor, resets the text
     attributes, and turns off mouse tracking, application keypad mode,
     bracketed paste and the kitty keyboard protocol, so that a command
-    that crashed (or forgot) doesn't break the prompt;
+    that crashed (or forgot) doesn't break the prompt. Not the alternate
+    screen: leaving it when a program already did makes many terminals
+    move the cursor to a saved position;
   - `[exit N]` in red if it failed; if it was stopped (Ctrl-Z), the job
     is left in the session, and the line names it, from S4's report of
     the stopped jobs: `[stopped: job 2, fg resumes it]`. When Bash has
@@ -449,7 +461,9 @@ is not used, because macOS terminals don't send it by default.
   branch as of 2026-12-11; a report with a fix is being prepared for
   upstream). teleprompt gives the presenter a
   way out that doesn't depend on Bash:
-  - **The trigger:** a third Ctrl-C within 2 seconds while a step runs,
+  - **The trigger:** a third Ctrl-C within 2 seconds while a step runs
+    (the pseudo-terminal's interrupt character, counted while its
+    signals are on),
     **and**, when the third arrives, the terminal's foreground process
     group is Bash's own (read with `tcgetpgrp` on the pseudo-terminal).
     That is the stuck state. A program that handles Ctrl-C itself (an
@@ -468,7 +482,8 @@ is not used, because macOS terminals don't send it by default.
     the scope.
   - **The action:** teleprompt prints, above the command's output, one
     line naming the groups (leader's pid and command line) and asks
-    "Stop them? (Y/n)". On yes, it sends SIGINT to each group, then
+    "Stop them? (Y/n)": Enter or `y` is yes, `n` or Escape is no, other
+    keys are ignored, and nothing is relayed meanwhile. On yes, it sends SIGINT to each group, then
     SIGKILL after 1 second to those still alive, re-reading the step's
     groups before each signal (a group created meanwhile is included).
     Bash, no longer waiting, reports the step's status as usual. On no,
