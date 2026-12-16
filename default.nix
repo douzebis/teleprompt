@@ -96,21 +96,35 @@ let
     touch $out
   '';
 
-  # The oldest Bash teleprompt supports (spec 0001 D8), for testing the
-  # session against it (S12): 5.1 with its 16 upstream patches, as Ubuntu
-  # 22.04 and RHEL 9 ship it, from the last NixOS release that packaged it
-  # (22.05; prebuilt in the binary cache). Installed as bash-5.1, beside
-  # the current Bash.
+  # The Bash versions teleprompt is tested against (spec 0001 D8, S12),
+  # each from the last NixOS release that packaged it, prebuilt in the
+  # binary cache, installed beside the current Bash as bash-5.1, bash-5.2,
+  # bash-5.3: 5.1 the oldest supported (Ubuntu 22.04, RHEL 9), 5.2 (Ubuntu
+  # 24.04, Debian 12), 5.3 the main pin's. Each is checked to be the version
+  # its name says, so that moving a pin can't change it unnoticed.
   nixos2205 = import (fetchTarball {
     # nixos-22.05 @ 380be19fbd2d9079f677978361792cb25e8a3635, its last commit.
     url = "https://github.com/NixOS/nixpkgs/archive/380be19fbd2d9079f677978361792cb25e8a3635.tar.gz";
     sha256 = "154x9swf494mqwi4z8nbq2f0sp8pwp4fvx51lqzindjfbb9yxxv5";
-  }) { inherit (pkgs) system; };
+  }) { system = pkgs.stdenv.hostPlatform.system; };
+  nixos2311 = import (fetchTarball {
+    # nixos-23.11 @ 205fd4226592cc83fd4c0885a3e4c9c400efabb5, its last commit.
+    url = "https://github.com/NixOS/nixpkgs/archive/205fd4226592cc83fd4c0885a3e4c9c400efabb5.tar.gz";
+    sha256 = "1f5d2g1p6nfwycpmrnnmc2xmcszp804adp16knjvdkj8nz36y1fg";
+  }) { system = pkgs.stdenv.hostPlatform.system; };
 
-  bash51 = pkgs.runCommand "bash-5.1-p16" { meta.mainProgram = "bash-5.1"; } ''
-    mkdir -p $out/bin
-    ln -s ${nixos2205.bashInteractive}/bin/bash $out/bin/bash-5.1
-  '';
+  bashAt =
+    minor: bash:
+    assert pkgs.lib.assertMsg (
+      pkgs.lib.versions.majorMinor bash.version == "5.${minor}"
+    ) "bash-5.${minor} is Bash ${bash.version}";
+    pkgs.runCommand "bash-5.${minor}" { meta.mainProgram = "bash-5.${minor}"; } ''
+      mkdir -p $out/bin
+      ln -s ${bash}/bin/bash $out/bin/bash-5.${minor}
+    '';
+  bash51 = bashAt "1" nixos2205.bashInteractive;
+  bash52 = bashAt "2" nixos2311.bashInteractive;
+  bash53 = bashAt "3" pkgs.bashInteractive;
 
   # The staged nixpkgs recipe, called as nixpkgs calls it, built from this
   # tree: its crate sources, the dependencies vendored from Cargo.lock, and
@@ -168,6 +182,8 @@ let
       pkgs.nixfmt
       pkgs.bashInteractive
       bash51
+      bash52
+      bash53
       # Reads a terminal's screen back, for display tests and experiments.
       (pkgs.python3.withPackages (ps: [ ps.pyte ]))
       # Python's linter, which the edit hook runs on Python files.
@@ -189,6 +205,8 @@ in
   nix-fmt = nixFmt;
   dev-shell = devShell;
   bash-5_1 = bash51;
+  bash-5_2 = bash52;
+  bash-5_3 = bash53;
   release-shell = releaseShell;
   nixpkgs-staging = nixpkgsStaging;
   nixpkgs-staging-unstable = nixpkgsStagingUnstable;

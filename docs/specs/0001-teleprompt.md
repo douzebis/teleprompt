@@ -651,7 +651,9 @@ no. Nothing is decided by a short timeout.
     the prompt template; the capability decisions from given answers;
     the image encoders, by the escape sequences they write;
   - **the session contract** (S4, items 1–9), each case, against the
-    Bash found and against the oldest supported (5.1);
+    Bash found and against each minor version supported: 5.1, 5.2 and
+    5.3, pinned in the dev shell as `bash-5.1`, `bash-5.2`, `bash-5.3`
+    (`TELEPROMPT_BASH=bash-5.2 cargo test`);
   - **end-to-end, through a pseudo-terminal** (`expectrl` or
     `portable-pty`): a script run step by step; a `cd` that carries
     over; a block with a here-document; Up and Down inside a multi-line
