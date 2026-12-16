@@ -10,6 +10,17 @@
     url = "https://github.com/NixOS/nixpkgs/archive/e7439b6b14ad3cc35d05608ebca9bce01a25f5f8.tar.gz";
     sha256 = "19y4py973w62z4qb7gzn0chjs67ihxy8rbjb7g71iyk8yz7z5k8z";
   }) { },
+  # The nixos-unstable pin of nix/unstable.json, moved by
+  # scripts/update-unstable-pin (spec 0002 S5); the weekly drift check
+  # passes today's nixos-unstable instead.
+  unstable ?
+    let
+      pin = builtins.fromJSON (builtins.readFile ./nix/unstable.json);
+    in
+    fetchTarball {
+      url = "https://github.com/NixOS/nixpkgs/archive/${pin.rev}.tar.gz";
+      inherit (pin) sha256;
+    },
 }:
 
 let
@@ -101,6 +112,50 @@ let
     ln -s ${nixos2205.bashInteractive}/bin/bash $out/bin/bash-5.1
   '';
 
+  # The staged nixpkgs recipe, called as nixpkgs calls it, built from this
+  # tree: its crate sources, the dependencies vendored from Cargo.lock, and
+  # its version (for versionCheckHook); so no hash changes between releases
+  # (spec 0002 S5).
+  recipe = ./nixpkgs/pkgs/by-name/te/teleprompt/package.nix;
+  stagedBuild =
+    sp:
+    (sp.callPackage recipe { }).overrideAttrs {
+      inherit src version;
+      cargoDeps = sp.rustPlatform.importCargoLock { lockFile = ./Cargo.lock; };
+    };
+  nixpkgsStaging = stagedBuild pkgs;
+  nixpkgsStagingUnstable = stagedBuild (import unstable { });
+
+  # The staged version fits Cargo.toml's (spec 0002 S6): equal at a
+  # release; at most X.Y.Z while Cargo.toml carries X.Y.Z-dev.
+  stagedVersion = (pkgs.callPackage recipe { }).version;
+  nextRelease = pkgs.lib.removeSuffix "-dev" version;
+  stagedVersionOk =
+    if nextRelease != version then
+      builtins.compareVersions stagedVersion nextRelease <= 0
+    else
+      stagedVersion == version;
+  stagedVersionCheck = pkgs.runCommand "teleprompt-staged-version" { } (
+    if stagedVersionOk then
+      "touch $out"
+    else
+      ''
+        echo "nixpkgs/: the staged recipe is ${stagedVersion}, which does not fit" \
+          "Cargo.toml's ${version} (equal at a release, at most ${nextRelease} during development)" >&2
+        exit 1
+      ''
+  );
+
+  # What publish.yaml and the packaging check on main run in (spec 0002 S3).
+  releaseShell = pkgs.mkShell {
+    name = "teleprompt-release";
+    nativeBuildInputs = [
+      pkgs.cargo
+      pkgs.rustc
+      pkgs.curl
+    ];
+  };
+
   devShell = pkgs.mkShell {
     name = "teleprompt-dev";
     nativeBuildInputs = [
@@ -134,6 +189,9 @@ in
   nix-fmt = nixFmt;
   dev-shell = devShell;
   bash-5_1 = bash51;
+  release-shell = releaseShell;
+  nixpkgs-staging = nixpkgsStaging;
+  nixpkgs-staging-unstable = nixpkgsStagingUnstable;
 
   # Everything CI checks, in one build.
   ci = pkgs.linkFarmFromDrvs "teleprompt-ci" [
@@ -143,5 +201,6 @@ in
     rustTests
     reuseLint
     nixFmt
+    stagedVersionCheck
   ];
 }

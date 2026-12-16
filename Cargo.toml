@@ -13,7 +13,18 @@ repository   = "https://github.com/douzebis/teleprompt"
 readme       = "README.md"
 keywords     = ["demo", "terminal", "presentation", "shell", "teleprompter"]
 categories   = ["command-line-utilities"]
-exclude      = ["/attic", "/demo", "/docs", "/nixpkgs", "/.github", "/stash"]
+# What the published crate holds, named, so that a new file in the
+# repository stays out of it (spec 0002 S4).
+include      = [
+    "/src",
+    "/tests",
+    "/Cargo.toml",
+    "/Cargo.lock",
+    "/README.md",
+    "/CHANGELOG.md",
+    "/LICENSE",
+    "/LICENSES",
+]
 
 [dependencies]
 libc = "0.2.191"

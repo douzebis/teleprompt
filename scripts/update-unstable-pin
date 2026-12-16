@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+# Moves nix/unstable.json, the nixos-unstable pin the staged nixpkgs recipe
+# is built against (nix-build -A nixpkgs-staging-unstable), to the current
+# nixos-unstable: the first step of a release (docs/releasing.md, spec
+# 0002 S5).
+
+set -euo pipefail
+
+if [ ! -f default.nix ] || [ ! -d nix ]; then
+    echo "update-unstable-pin: run from the repository root" >&2
+    exit 1
+fi
+
+rev=$(git ls-remote https://github.com/NixOS/nixpkgs refs/heads/nixos-unstable | cut -f1)
+if [ -z "$rev" ]; then
+    echo "update-unstable-pin: no nixos-unstable branch found" >&2
+    exit 1
+fi
+url="https://github.com/NixOS/nixpkgs/archive/$rev.tar.gz"
+sha256=$(nix-prefetch-url --unpack "$url" 2>/dev/null)
+date=$(date -u +%Y-%m-%d)
+
+cat > nix/unstable.json <<JSON
+{
+  "comment": "nixos-unstable @ $date, for the staged nixpkgs recipe (spec 0002 S5); moved by scripts/update-unstable-pin",
+  "rev": "$rev",
+  "sha256": "$sha256"
+}
+JSON
+echo "nix/unstable.json: nixos-unstable at $rev"

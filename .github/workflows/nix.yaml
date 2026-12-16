@@ -30,6 +30,12 @@ jobs:
       - name: Check and build
         run: nix-build -A ci
 
+      # The packaging a release runs (publish.yaml), checked at each commit
+      # rather than at the tag (spec 0002 S2).
+      - name: Package the crate
+        if: matrix.os == 'ubuntu-latest'
+        run: nix-shell default.nix -A release-shell --run 'cargo package --locked'
+
   # The oldest Rust the crate declares (rust-version), checked, not assumed;
   # plain cargo, as `cargo install teleprompt` builds it.
   msrv:

@@ -29,10 +29,8 @@ The hashes are `lib.fakeHash` until the first release's tag exists: set
 
 ## Releasing
 
-1. Set `version` in `Cargo.toml` and here; add the release's section to
-   `CHANGELOG.md`.
-2. Commit, tag `vX.Y.Z` (annotated), push both.
-3. The tag starts `.github/workflows/publish.yaml`: inspect its `crate`
-   artifact, then approve the upload (crates.io trusted publishing).
-4. Fill the hashes here, and open the nixpkgs PR (`teleprompt: init at
-   X.Y.Z` for the first).
+`docs/releasing.md`: the recipe's version is set by the release commit,
+its hashes at the tag, and the nixpkgs PR is built and green before the
+crate is uploaded. `nix-build -A nixpkgs-staging` builds this recipe from
+the local tree (and `-unstable`, against the nixos-unstable pin), as
+nixpkgs builds it from the tag (spec 0002 S5).
