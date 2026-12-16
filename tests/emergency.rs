@@ -204,7 +204,9 @@ fn foreground_group_follows_the_terminal() {
             // A session leader taking the terminal: its group is the
             // foreground one, as Bash's is when it owns the terminal.
             libc::setsid();
-            libc::ioctl(sl, libc::TIOCSCTTY, 0);
+            // `as _`: the request's type is ioctl's own, which differs
+            // (c_ulong on Linux and macOS, while macOS's TIOCSCTTY is u32).
+            libc::ioctl(sl, libc::TIOCSCTTY as _, 0);
             send_pid(rw, libc::getpid());
             wait_byte(gr);
             // A job taking the terminal, as a command does.
