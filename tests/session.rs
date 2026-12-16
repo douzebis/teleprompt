@@ -378,6 +378,17 @@ fn a_ctrl_c_typed_with_enter_never_cuts_the_line() {
         for fragment in ["command not found", "syntax error", "unexpected"] {
             assert!(!r.out.contains(fragment), "step {i}: {:?}", r.out);
         }
+        // The terminal handles a key asynchronously: until it has echoed
+        // the ^C, its flush could still hit the next step's output (seen on
+        // a CI runner). The echo marks it done.
+        let mut out = r.out.clone();
+        let deadline = Instant::now() + LIMIT;
+        while !out.contains("^C") {
+            assert!(Instant::now() < deadline, "step {i}: no ^C echoed: {out:?}");
+            if let Some(Event::Output(b)) = s.next_event(Some(Duration::from_millis(20))).unwrap() {
+                out.push_str(&String::from_utf8_lossy(&b));
+            }
+        }
         assert!(run(&mut s, "echo after").out.contains("after"));
     }
     eprintln!("interrupted {interrupted}, completed {completed}");
