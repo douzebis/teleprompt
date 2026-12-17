@@ -7,6 +7,7 @@
 //! and does nothing else yet.
 
 pub mod app;
+pub mod check;
 pub mod cli;
 pub mod doctor;
 pub mod editor;
@@ -14,6 +15,7 @@ pub mod emergency;
 pub mod lexer;
 pub mod picture;
 pub mod probe;
+pub mod rehearse;
 pub mod relay;
 pub mod rescue;
 pub mod save;

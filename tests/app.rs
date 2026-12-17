@@ -102,7 +102,9 @@ impl Screen {
     }
 
     fn spawn_with(dir: PathBuf, deck: &str, argv: &[String], env: &[(String, String)]) -> Screen {
-        std::fs::write(dir.join("deck.sh"), deck).unwrap();
+        if std::fs::read_to_string(dir.join("deck.sh")).ok().as_deref() != Some(deck) {
+            std::fs::write(dir.join("deck.sh"), deck).unwrap();
+        }
         let (mut master, mut slave) = (0, 0);
         let mut ws = libc::winsize {
             ws_row: SIZE.get().0,
@@ -880,4 +882,40 @@ fn the_probe_falls_back_to_half_blocks() {
 fn a_terminal_that_answers_nothing_gets_no_images() {
     let s = doctor("probe-silent", None);
     s.wait_text("images: None, the terminal answered nothing");
+}
+
+#[test]
+fn problems_are_named_in_one_line_at_start() {
+    let s = Screen::launch("problems", "echo one\nif true; then\n", &[]);
+    s.wait_text("1 problem(s) in this deck: see teleprompt --check");
+    s.wait_cursor_row("[deck:~ (1/2)]$ echo one");
+}
+
+#[test]
+fn an_unwritable_script_is_saved_as_a_copy() {
+    use std::os::unix::fs::PermissionsExt;
+    let dir = std::env::temp_dir().join(format!("teleprompt-app-readonly-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("deck.sh"), "echo one\n").unwrap();
+    std::fs::set_permissions(dir.join("deck.sh"), std::fs::Permissions::from_mode(0o444)).unwrap();
+    let argv = [
+        env!("CARGO_BIN_EXE_teleprompt").to_string(),
+        "deck.sh".into(),
+    ];
+    let s = Screen::spawn_in(dir.clone(), "echo one\n", &argv);
+    s.wait_text("deck.sh isn't writable: Ctrl-S will offer to write a copy");
+    s.keys(b" two");
+    s.keys(CTRL_S);
+    s.wait_text("deck.sh isn't writable. Write a (c)opy, or (a)bort?");
+    s.keys(b"c");
+    s.wait_text("saved deck.edited.sh");
+    assert_eq!(
+        std::fs::read_to_string(dir.join("deck.edited.sh")).unwrap(),
+        "echo one two\n"
+    );
+    assert_eq!(
+        std::fs::read_to_string(dir.join("deck.sh")).unwrap(),
+        "echo one\n"
+    );
 }

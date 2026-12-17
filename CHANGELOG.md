@@ -54,5 +54,13 @@ SPDX-License-Identifier: MIT
   reminder of F1. Images use the best the terminal offers (kitty, iTerm2,
   sixel, Unicode half-blocks), found by asking the terminal once at
   start. `teleprompt --doctor` reports what was found and why.
+- `teleprompt --check deck.sh` asks Bash about each command and reports
+  problems (syntax errors, unclosed here-documents, a backslash followed
+  by spaces) with their lines, exit 1 if any, and notes; the problems are
+  counted in one line at start. `teleprompt --rehearse deck.sh` runs the
+  whole deck unattended, interrupting a command after `--timeout`
+  seconds, and sums up; both work without a terminal, in CI.
+- An empty deck, `--start` past the end, and a script that can't be
+  written (Ctrl-S then offers a copy) are handled.
 - Releases: from a tag, uploaded to crates.io after the nixpkgs recipe
   builds and the maintainer approves (`docs/releasing.md`).

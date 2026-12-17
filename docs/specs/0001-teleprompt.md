@@ -647,9 +647,13 @@ no. Nothing is decided by a short timeout.
   errors, here-documents ended by the end of the command (a forgotten
   block, S2). Also: siblings found, the init file's syntax, commands
   over 20 lines, a `talk.sh.unsaved` lying around. Each finding with its
-  command number and line. Exit 0 if none, 1 otherwise. No terminal
-  needed.
-- **At normal start,** the same check runs; if it finds anything, one
+  command number and line. The findings that would break the talk are
+  problems: syntax errors, a here-document ended by the end of its
+  command, the init file's syntax errors, a `\` followed by spaces at a
+  line's end (S2); exit 1 if there is one. The others are notes (the
+  siblings found, commands over 20 lines, a `talk.sh.unsaved`, a Bash
+  newer than tested), exit 0. No terminal needed.
+- **At normal start,** the same check runs; if it finds problems, one
   dimmed line under the splash says how many and names `--check`. Never
   blocking: a deck may show a syntax error on purpose.
 - **`teleprompt --rehearse SCRIPT`:** runs every command in order, in a

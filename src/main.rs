@@ -5,13 +5,12 @@
 //! teleprompt: a scripted demo shell (docs/specs/0001-teleprompt.md).
 //!
 //! The command line (S1), the script loaded (S2), then presented (S3 to
-//! S7, `app`); `--doctor` (S9). Checking and rehearsing are not
-//! implemented yet.
+//! S7, `app`); `--doctor` (S9); `--check` and `--rehearse` (S10).
 
 use std::path::Path;
 use std::process::ExitCode;
 
-use teleprompt::{app, cli, doctor, rescue, script};
+use teleprompt::{app, check, cli, doctor, rehearse, rescue, script, session};
 
 fn main() -> ExitCode {
     cli::complete_if_requested();
@@ -44,9 +43,57 @@ fn main() -> ExitCode {
             return ExitCode::FAILURE;
         }
     };
-    if cli.mode.check || cli.mode.rehearse {
-        eprintln!("teleprompt: --check and --rehearse are not implemented yet (docs/specs/0001-teleprompt.md S10)");
-        return ExitCode::FAILURE;
+    let siblings = script::siblings(&path);
+    let init = if cli.no_init {
+        None
+    } else {
+        cli.init.clone().or(siblings.init)
+    };
+    let color = cli.color.resolve(
+        std::env::var_os("NO_COLOR").as_deref(),
+        std::env::var_os("TERM").as_deref(),
+    );
+    // S10.
+    if cli.mode.check {
+        let findings = check::check(
+            &path,
+            &script,
+            &session::Options::new().bash,
+            init.as_deref(),
+        );
+        let problems = findings.iter().filter(|f| f.problem).count();
+        for f in &findings {
+            println!("{}: {}", if f.problem { "problem" } else { "note" }, f.text);
+        }
+        println!(
+            "{}: {problems} problem(s), {} note(s)",
+            path.display(),
+            findings.len() - problems
+        );
+        return if problems == 0 {
+            ExitCode::SUCCESS
+        } else {
+            ExitCode::FAILURE
+        };
+    }
+    if cli.mode.rehearse {
+        let timeout = std::time::Duration::from_secs(cli.timeout.unwrap_or(60));
+        return rehearse::run(&path, &script, init.as_deref(), timeout, color);
+    }
+    // S11.
+    if script.commands.is_empty() {
+        println!("{}: no commands to present", path.display());
+        return ExitCode::SUCCESS;
+    }
+    if let Some(n) = cli.start {
+        if n as usize > script.commands.len() {
+            eprintln!(
+                "teleprompt: --start {n}: {} has {} commands",
+                path.display(),
+                script.commands.len()
+            );
+            return ExitCode::from(2);
+        }
     }
     // S7: SIGHUP, SIGTERM and panics end teleprompt cleanly; installed
     // before any other thread starts.

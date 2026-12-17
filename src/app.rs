@@ -78,6 +78,26 @@ fn ask(
     answer
 }
 
+/// Whether a save could replace the script (S11): the file, or what its
+/// links lead to, and its directory (the temporary file goes there).
+fn writable(path: &Path) -> bool {
+    let Ok(target) = save::target(path) else {
+        return false;
+    };
+    let dir = match target.parent() {
+        Some(d) if !d.as_os_str().is_empty() => d.to_path_buf(),
+        _ => PathBuf::from("."),
+    };
+    let ok = |p: &Path| {
+        let Ok(c) = std::ffi::CString::new(p.as_os_str().as_encoded_bytes()) else {
+            return false;
+        };
+        // SAFETY: access on a valid C string.
+        unsafe { libc::access(c.as_ptr(), libc::W_OK) == 0 }
+    };
+    ok(&target) && ok(&dir)
+}
+
 /// Erases the `rows` rows a read took, the cursor on the row below them
 /// (S6: no residue when a read ends without running its command).
 fn erase(term: &Terminal, rows: usize) {
@@ -145,7 +165,22 @@ impl App {
         let content = self.render(deck);
         let mut path = self.path.clone();
         let current = std::fs::read(&self.path).ok();
-        if current.as_deref() != Some(&self.on_disk[..]) {
+        if !writable(&self.path) {
+            let name = self.path.display();
+            match ask(
+                term,
+                &format!("{name} isn't writable. Write a (c)opy, or (a)bort?"),
+                "ca",
+                None,
+                'a',
+            ) {
+                'c' => path = save::copy_name(&self.path),
+                _ => {
+                    note("not saved");
+                    return false;
+                }
+            }
+        } else if current.as_deref() != Some(&self.on_disk[..]) {
             let name = self.path.display();
             match ask(
                 term,
@@ -427,6 +462,23 @@ pub fn run(cli: &Cli, path: &Path, script: Script) -> ExitCode {
             show_splash(&mut term, &mut session, &winch, &source, &decision, color);
         }
         note("F1 or Ctrl-X h: the keys");
+    }
+    // S10: the check, quietly; problems named in one line.
+    let problems = crate::check::check(path, &script, &app.options.bash, app.init.as_deref())
+        .iter()
+        .filter(|f| f.problem)
+        .count();
+    if problems > 0 {
+        note(&format!(
+            "{problems} problem(s) in this deck: see teleprompt --check"
+        ));
+    }
+    // S11: a script that can't be written.
+    if !writable(path) {
+        note(&format!(
+            "{} isn't writable: Ctrl-S will offer to write a copy",
+            path.display()
+        ));
     }
 
     let mut deck = Deck::new(commands);
