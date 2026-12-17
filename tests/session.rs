@@ -257,9 +257,17 @@ fn item_7_ctrl_z_stops_a_job_and_fg_resumes_it() {
     assert_eq!(report.status, 128 + libc::SIGTSTP);
     let stopped = report.stopped.as_ref().expect("the stopped jobs");
     assert_eq!(stopped.jobs, [1]);
-    assert!(stopped.current);
-    assert!(r.out.contains("Stopped"), "{}", r.out);
-    let (r, _) = run_pressing(&mut s, "fg", "sleep 100", b"\x03");
+    // A Ctrl-Z in Bash's fork window leaves the job stopped but not current
+    // (S4 item 7): `fg` alone would fail, `fg %1` works, as S5's message
+    // says. The test presses right at the fork, so both states come.
+    let resume = if stopped.current {
+        assert!(r.out.contains("Stopped"), "{}", r.out);
+        "fg"
+    } else {
+        eprintln!("Bash's fork-window bug: the job isn't current; fg %1");
+        "fg %1"
+    };
+    let (r, _) = run_pressing(&mut s, resume, "sleep 100", b"\x03");
     assert_eq!(r.status(), 130, "{}", r.out);
 }
 
@@ -344,7 +352,16 @@ fn a_program_that_never_answers_is_refused_in_time() {
     options.bash = fake.clone().into();
     options.handshake_timeout = Duration::from_millis(500);
     let started = Instant::now();
-    let err = Session::start(&options).err().expect("refused");
+    // ETXTBSY: a child another test forked meanwhile holds the file just
+    // written, until it execs; the test's own race, not teleprompt's.
+    let err = loop {
+        match Session::start(&options) {
+            Err(StartError::Io(e)) if e.raw_os_error() == Some(libc::ETXTBSY) => {
+                std::thread::sleep(Duration::from_millis(10));
+            }
+            other => break other.err().expect("refused"),
+        }
+    };
     assert!(matches!(err, StartError::NotBash { .. }), "{err}");
     assert!(
         err.to_string().contains("is not Bash 5.1 or later"),

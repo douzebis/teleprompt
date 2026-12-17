@@ -328,11 +328,17 @@ pub fn search(commands: &[String], from: usize, query: &str, skip: usize) -> Opt
 /// newline after the read. What to erase when a read ends without running
 /// its command (S6: no residue).
 pub fn read_rows(prompt: &str, text: &str, cols: usize) -> usize {
+    layout_end(&format!("{prompt}{text}"), cols).0 + 1
+}
+
+/// Where `text`, drawn from the top left, leaves the cursor (row, column),
+/// as `rustyline` lays it out (see [`read_rows`]).
+pub fn layout_end(text: &str, cols: usize) -> (usize, usize) {
     use unicode_segmentation::UnicodeSegmentation;
     use unicode_width::UnicodeWidthStr;
     let cols = cols.max(1);
     let (mut row, mut col) = (0usize, 0usize);
-    for g in format!("{prompt}{text}").graphemes(true) {
+    for g in text.graphemes(true) {
         if g == "\n" {
             row += 1;
             col = 0;
@@ -347,9 +353,85 @@ pub fn read_rows(prompt: &str, text: &str, cols: usize) -> usize {
     }
     if col == cols {
         row += 1;
+        col = 0;
     }
-    row + 1
+    (row, col)
 }
+
+/// Whether moving the cursor to `to` in `line` would take it off screen
+/// (S6): in a read taller than the screen, its first rows have scrolled off
+/// the top, and a terminal can't scroll back. The read's last row is at the
+/// bottom of the screen (a read starts with the cursor at the end, and
+/// what is drawn below the cursor never scrolls).
+pub fn off_screen(prompt: &str, line: &str, to: usize, cols: usize, rows: usize) -> bool {
+    let end = layout_end(&format!("{prompt}{line}"), cols).0;
+    let first_visible = (end + 1).saturating_sub(rows.max(1));
+    first_visible > 0 && layout_end(&format!("{prompt}{}", &line[..to]), cols).0 < first_visible
+}
+
+/// Where a key that moves the cursor back would take it (S6's fence): the
+/// keys that can reach an earlier row. `None` for any other key.
+fn moved_back(line: &str, pos: usize, key: &KeyEvent) -> Option<usize> {
+    use unicode_segmentation::UnicodeSegmentation;
+    let before = &line[..pos];
+    let previous = || {
+        before
+            .grapheme_indices(true)
+            .next_back()
+            .map_or(0, |(i, _)| i)
+    };
+    let line_start = || before.rfind('\n').map_or(0, |i| i + 1);
+    let word_start = || {
+        let trimmed = before.trim_end_matches(|c: char| !c.is_alphanumeric());
+        trimmed
+            .rfind(|c: char| !c.is_alphanumeric())
+            .map_or(0, |i| i + 1)
+    };
+    match (key.0, key.1) {
+        (KeyCode::Left, Modifiers::NONE) | (KeyCode::Backspace, _) => Some(previous()),
+        (KeyCode::Char('B' | 'H'), Modifiers::CTRL) => Some(previous()),
+        (KeyCode::Home, Modifiers::NONE) | (KeyCode::Char('A'), Modifiers::CTRL) => {
+            Some(line_start())
+        }
+        (KeyCode::Home, Modifiers::CTRL) | (KeyCode::Char('<'), Modifiers::ALT) => Some(0),
+        (KeyCode::Left, Modifiers::CTRL) | (KeyCode::Char('b' | 'B'), Modifiers::ALT) => {
+            Some(word_start())
+        }
+        _ => None,
+    }
+}
+
+/// Where Up takes the cursor within a multi-line command: the same column
+/// on the line above, as `rustyline`'s line-up does.
+fn line_up(line: &str, pos: usize) -> usize {
+    let start = line[..pos].rfind('\n').map_or(0, |i| i + 1);
+    let column = line[start..pos].chars().count();
+    let above_end = start.saturating_sub(1);
+    let above_start = line[..above_end].rfind('\n').map_or(0, |i| i + 1);
+    line[above_start..above_end]
+        .char_indices()
+        .nth(column)
+        .map_or(above_end, |(i, _)| above_start + i)
+}
+
+/// The terminal's size (rows, columns), from standard output.
+fn screen_size() -> (usize, usize) {
+    // SAFETY: TIOCGWINSZ fills in a zeroed struct.
+    unsafe {
+        let mut size: libc::winsize = std::mem::zeroed();
+        if libc::ioctl(1, libc::TIOCGWINSZ as _, &mut size) == 0
+            && size.ws_row > 0
+            && size.ws_col > 0
+        {
+            (size.ws_row as usize, size.ws_col as usize)
+        } else {
+            (24, 80)
+        }
+    }
+}
+
+/// The note when a key is refused by the fence (S6).
+const OFF_SCREEN: &str = "lines above are off screen";
 
 /// The state the key handlers share with the read.
 struct State {
@@ -371,6 +453,11 @@ struct State {
     current: Option<String>,
     mode: Mode,
     mini: Option<Mini>,
+    /// The read's prompt as drawn, without colors: part of the layout.
+    prompt: String,
+    /// S6's off-screen note, shown as a hint while the line and cursor
+    /// are as they were when a key was refused.
+    note: Option<(String, usize)>,
 }
 
 type Shared = Arc<Mutex<State>>;
@@ -387,12 +474,20 @@ impl Helper for TeleHelper {}
 impl Hinter for TeleHelper {
     type Hint = String;
 
-    /// In a mini-read, what Enter would go to (S3).
-    fn hint(&self, line: &str, _pos: usize, _ctx: &Context<'_>) -> Option<String> {
+    /// In a mini-read, what Enter would go to (S3); in a read, S6's
+    /// off-screen note.
+    fn hint(&self, line: &str, pos: usize, _ctx: &Context<'_>) -> Option<String> {
         let st = self.state.lock().expect("state");
         let commands = st.deck.texts();
         let target = match st.mode {
-            Mode::Normal => return None,
+            Mode::Normal => {
+                return match &st.note {
+                    Some((noted, at)) if noted == line && *at == pos => {
+                        Some(format!("   ({OFF_SCREEN})"))
+                    }
+                    _ => None,
+                };
+            }
             Mode::Search { skip } => {
                 if line.is_empty() {
                     return None;
@@ -604,6 +699,8 @@ enum Key {
     Reload,
     /// Esc, Ctrl-G: leaves a mini-read.
     Cancel,
+    /// Every other key: refused if it would take the cursor off screen.
+    Fence,
 }
 
 struct Handler {
@@ -672,7 +769,7 @@ impl Handler {
 impl ConditionalEventHandler for Handler {
     fn handle(
         &self,
-        _event: &Event,
+        event: &Event,
         _n: RepeatCount,
         _positive: bool,
         ctx: &EventContext,
@@ -701,13 +798,21 @@ impl ConditionalEventHandler for Handler {
                     Cmd::Repaint
                 }
                 // Editing keys keep their meaning (Ctrl-D deletes).
-                (Key::CtrlD | Key::UndoGuard, _) => return None,
+                (Key::CtrlD | Key::UndoGuard | Key::Fence, _) => return None,
                 _ => Cmd::Noop,
             });
         }
         match self.key {
             Key::Previous(within) => {
                 if within && !first_line {
+                    let (rows, cols) = screen_size();
+                    let to = line_up(ctx.line(), ctx.pos());
+                    if off_screen(&st.prompt, ctx.line(), to, cols, rows) {
+                        // Above the prompt it would be off screen too: the
+                        // note goes after the command, as a hint.
+                        st.note = Some((current, ctx.pos()));
+                        return Some(Cmd::Repaint);
+                    }
                     return None;
                 }
                 if i == 0 {
@@ -828,6 +933,18 @@ impl ConditionalEventHandler for Handler {
                 Some(Cmd::AcceptLine)
             }
             Key::Cancel => Some(Cmd::Noop),
+            Key::Fence => {
+                let Event::KeySeq(keys) = event else {
+                    return None;
+                };
+                let to = moved_back(ctx.line(), ctx.pos(), keys.first()?)?;
+                let (rows, cols) = screen_size();
+                if off_screen(&st.prompt, ctx.line(), to, cols, rows) {
+                    st.note = Some((current, ctx.pos()));
+                    return Some(Cmd::Repaint);
+                }
+                None
+            }
             Key::UndoGuard => {
                 // Undo stops at the command as loaded: it can't undo a swap.
                 if current == st.loaded {
@@ -869,6 +986,8 @@ impl Editor {
             current: None,
             mode: Mode::Normal,
             mini: None,
+            prompt: String::new(),
+            note: None,
         }));
         let config = Config::builder().auto_add_history(false).build();
         let mut rl: Rustyline<TeleHelper, OneEntry> =
@@ -918,6 +1037,7 @@ impl Editor {
             (chord('r'), Key::Reload),
             (plain(KeyCode::Esc), Key::Cancel),
             (Event::from(KeyEvent::ctrl('G')), Key::Cancel),
+            (Event::Any, Key::Fence),
         ];
         for (event, key) in bindings {
             self.rl.bind_sequence(
@@ -989,6 +1109,7 @@ impl Editor {
             let mut st = self.state.lock().expect("state");
             st.mode = mode;
             st.mini = None;
+            st.prompt = prompt.to_string();
         }
         let result = self.rl.readline_with_initial(prompt, ("", ""));
         let mut st = self.state.lock().expect("state");
@@ -1054,6 +1175,7 @@ impl Editor {
             } else {
                 plain.clone()
             };
+            st.prompt = plain.clone();
             (prompt, plain, prefill.unwrap_or(text))
         };
         let result = self.rl.readline_with_initial(&prompt, (&text, ""));
@@ -1193,6 +1315,62 @@ mod tests {
         assert_eq!(search(&commands, 3, "LS", 1), Some(2));
         assert_eq!(search(&commands, 3, "nope", 0), None);
         assert_eq!(search(&commands, 3, "", 0), None);
+    }
+
+    #[test]
+    fn the_fence_finds_the_rows_off_screen() {
+        // 30 lines, the last at the bottom of a 24-row screen: rows 0 to 5
+        // (`echo 1` to `echo 6`) are off screen.
+        let line: String = (1..=30)
+            .map(|k| format!("echo {k}"))
+            .collect::<Vec<_>>()
+            .join("\n");
+        let at = |text: &str, k: usize| text.match_indices("echo").nth(k - 1).unwrap().0;
+        assert!(off_screen("$ ", &line, at(&line, 6), 80, 24));
+        assert!(!off_screen("$ ", &line, at(&line, 7), 80, 24));
+        // A taller screen, fewer rows off; tall enough, none.
+        assert!(off_screen("$ ", &line, at(&line, 2), 80, 28));
+        assert!(!off_screen("$ ", &line, at(&line, 3), 80, 28));
+        assert!(!off_screen("$ ", &line, 0, 80, 30));
+        assert!(!off_screen("$ ", "echo a", 0, 80, 2));
+        // Wrapping counts: at 20 columns a first line of 52 columns takes 3
+        // rows, so 9 rows are off (the long line, then `echo 1` to `echo 6`).
+        let wrapped = format!("echo {}\n{line}", "x".repeat(45));
+        assert!(off_screen("$ ", &wrapped, at(&wrapped, 7), 20, 24));
+        assert!(!off_screen("$ ", &wrapped, at(&wrapped, 8), 20, 24));
+    }
+
+    #[test]
+    fn keys_that_move_back_are_predicted() {
+        let line = "echo one\necho two words";
+        let pos = line.len();
+        let key = |code, mods| KeyEvent(code, mods);
+        assert_eq!(
+            moved_back(line, pos, &key(KeyCode::Left, Modifiers::NONE)),
+            Some(pos - 1)
+        );
+        assert_eq!(
+            moved_back(line, pos, &key(KeyCode::Char('A'), Modifiers::CTRL)),
+            Some(9)
+        );
+        assert_eq!(
+            moved_back(line, pos, &key(KeyCode::Home, Modifiers::NONE)),
+            Some(9)
+        );
+        assert_eq!(
+            moved_back(line, pos, &key(KeyCode::Home, Modifiers::CTRL)),
+            Some(0)
+        );
+        assert_eq!(
+            moved_back(line, pos, &key(KeyCode::Char('b'), Modifiers::ALT)),
+            Some(18)
+        );
+        assert_eq!(
+            moved_back(line, pos, &key(KeyCode::Char('x'), Modifiers::NONE)),
+            None
+        );
+        assert_eq!(line_up(line, pos), 8);
+        assert_eq!(line_up(line, 13), 4);
     }
 
     #[test]

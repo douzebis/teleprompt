@@ -46,5 +46,8 @@ SPDX-License-Identifier: MIT
   for the next one back), Ctrl-X g goes to command N, Ctrl-X r reloads
   the script from disk; a read that ends without running its command
   leaves nothing behind on screen.
+- A command taller than the terminal can be edited where it shows: the
+  cursor never goes into its lines scrolled off the top (a dimmed note
+  says so).
 - Releases: from a tag, uploaded to crates.io after the nixpkgs recipe
   builds and the maintainer approves (`docs/releasing.md`).

@@ -527,9 +527,13 @@ is not used, because macOS terminals don't send it by default.
   run and left without residue like any other; its first lines scroll
   off the top, as a long `cat` would. A terminal can't scroll back, so
   **the lines off screen can't be edited:** the cursor never enters
-  them; a key that would move it there (Up, a jump to the start of the
-  command) is refused, with a dimmed note ("lines above are off
-  screen"). Which lines are off screen is computed with the editor's
+  them; a key that would move it there (Up, Left, Backspace, Home,
+  Ctrl-A, a word back, a jump to the start of the command) is refused,
+  with a dimmed note ("lines above are off screen") after the command's
+  last line: above the prompt, where other messages go, it would be off
+  screen too. The command's last row is at the bottom of the screen (a
+  read starts with the cursor at the end); the rows above the screen's
+  height are the ones off it. Which lines are off screen is computed with the editor's
   own width rules (wide characters, tabs, wrapping), and tested at
   several sizes. `--check` notes commands over 20 lines.
 

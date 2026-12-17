@@ -18,12 +18,18 @@ const LIMIT: Duration = Duration::from_secs(10);
 const ROWS: u16 = 24;
 const COLS: u16 = 80;
 
+thread_local! {
+    /// The size of the next terminal this test launches.
+    static SIZE: std::cell::Cell<(u16, u16)> = const { std::cell::Cell::new((ROWS, COLS)) };
+}
+
 /// teleprompt running in a terminal, as a presenter sees it.
 struct Screen {
     master: Arc<OwnedFd>,
     child: Child,
     parser: Arc<Mutex<vt100::Parser>>,
     dir: PathBuf,
+    cols: u16,
     /// Stops the reader thread (which waits with poll, so it can stop).
     stop: Arc<std::sync::atomic::AtomicBool>,
     reader: Option<std::thread::JoinHandle<()>>,
@@ -96,8 +102,8 @@ impl Screen {
         std::fs::write(dir.join("deck.sh"), deck).unwrap();
         let (mut master, mut slave) = (0, 0);
         let mut ws = libc::winsize {
-            ws_row: ROWS,
-            ws_col: COLS,
+            ws_row: SIZE.get().0,
+            ws_col: SIZE.get().1,
             ws_xpixel: 0,
             ws_ypixel: 0,
         };
@@ -145,8 +151,8 @@ impl Screen {
         let child = command.spawn().unwrap();
         let master = Arc::new(master);
         let parser = Arc::new(Mutex::new(vt100::Parser::new(
-            ROWS.try_into().unwrap(),
-            COLS.try_into().unwrap(),
+            SIZE.get().0.try_into().unwrap(),
+            SIZE.get().1.try_into().unwrap(),
             0,
         )));
         let (fd, sink) = (master.clone(), parser.clone());
@@ -180,6 +186,7 @@ impl Screen {
             dir,
             stop,
             reader: Some(reader),
+            cols: SIZE.get().1,
         }
     }
 
@@ -216,7 +223,7 @@ impl Screen {
         let parser = self.parser.lock().unwrap();
         parser
             .screen()
-            .rows(0, COLS)
+            .rows(0, self.cols)
             .map(|r| r.trim_end().to_string())
             .collect()
     }
@@ -730,4 +737,41 @@ fn saving_leaves_no_copy_of_the_command_line() {
     s.wait_text("saved deck.sh");
     s.wait_cursor_row("[deck:~ (1/1)]$ echo one two");
     assert_eq!(s.text().matches("echo one two").count(), 1, "{}", s.text());
+}
+
+/// A command of 30 lines, as a block.
+fn tall_deck() -> String {
+    let lines: Vec<String> = (1..=30).map(|k| format!("echo {k}")).collect();
+    format!("#{{\n{}\n#}}\n", lines.join("\n"))
+}
+
+/// Up as far as it goes in a command taller than the screen: the cursor
+/// stops on the first line still on screen, with a note; an edit there
+/// lands there; Ctrl-Home is refused too; the command runs whole.
+fn the_fence_holds(name: &str, rows: u16, cols: u16, first_visible: &str) {
+    SIZE.set((rows, cols));
+    let s = Screen::launch(name, &tall_deck(), &[]);
+    s.wait_cursor_row("echo 30");
+    for _ in 0..40 {
+        s.keys(b"\x1b[A");
+    }
+    s.wait_text("lines above are off screen");
+    s.wait_cursor_row(first_visible);
+    s.keys(b"X");
+    s.wait_cursor_row(&format!("{first_visible}X"));
+    s.keys(b"\x1b[1;5H");
+    s.wait_cursor_row(&format!("{first_visible}X"));
+    s.wait_text("(lines above are off screen)");
+    s.keys(ENTER);
+    s.wait_row("30");
+}
+
+#[test]
+fn the_fence_holds_on_24_rows() {
+    the_fence_holds("fence-24", 24, 80, "echo 7");
+}
+
+#[test]
+fn the_fence_holds_on_15_rows() {
+    the_fence_holds("fence-15", 15, 40, "echo 16");
 }
