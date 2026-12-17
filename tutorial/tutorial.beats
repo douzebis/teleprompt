@@ -1,0 +1,121 @@
+title: The teleprompt tutorial
+steps:
+  - text: |
+      Welcome! This is a teleprompt deck: a Bash script, each line a
+      command, typed in advance. The first one is on the prompt.
+
+      Press Enter to run it.
+    advance_when:
+      - ran: 1
+
+  - text: |
+      It ran, for real, in a Bash session that lasts the whole demo.
+      The next command is already typed: it makes a directory and enters it.
+
+      Press Enter.
+    advance_when:
+      - ran: 2
+
+  - text: |
+      Look at the prompt: it now shows the playground directory. The
+      shell is real; a cd carries over.
+
+      Press Up to come back to the command you just ran.
+    advance_when:
+      - command: 2
+
+  - text: |
+      Up and Down move between commands (Ctrl-P and Ctrl-N too).
+
+      Press Down to come back to command 3.
+    advance_when:
+      - command: 3
+
+  - text: |
+      Command 3 asks to be edited. Every key edits the line as in Bash:
+      change its words.
+    advance_when:
+      - edited: 3
+
+  - text: |
+      Your edit is kept, even if you move away. Ctrl-C brings back the
+      command as the script has it.
+
+      Press Ctrl-C.
+    advance_when:
+      - command: 3
+      - not:
+          - edited: 3
+
+  - text: |
+      Now edit it again, and press Enter: you run your own version. A
+      demo isn't a recording: you can change it live.
+    advance_when:
+      - ran: 3
+      - edited: 3
+
+  - text: |
+      Command 4 spans three lines: a block, between #{ and #} lines in
+      the script. Up and Down move within it.
+
+      Run it: Enter.
+    advance_when:
+      - ran: 4
+
+  - text: |
+      Command 5 would sleep for a minute. Run it with Enter, then press
+      Ctrl-C to stop it: keys go to the command while it runs.
+    advance_when:
+      - failed: 5
+
+  - text: |
+      F2 duplicates the current command (Ctrl-X d does too, for keyboards
+      without F-keys).
+
+      Press F2.
+    advance_when:
+      - count: 8
+
+  - text: |
+      F3 deletes the current command (or Ctrl-X k). Delete the copy:
+      press F3.
+    advance_when:
+      - count: 7
+
+  - text: |
+      Ctrl-R searches the commands: press Ctrl-R, type "Find", then
+      Enter to go there.
+    advance_when:
+      - command: 6
+      - searching: false
+
+  - text: |
+      Ctrl-X g goes to a command by its number: press Ctrl-X, then g,
+      type 1, and Enter.
+    advance_when:
+      - command: 1
+
+  - text: |
+      Go to the last command with Ctrl-X g and 7, and run it. After it,
+      the prompt says (end).
+    advance_when:
+      - at_end: true
+
+  - text: |
+      At (end), the script is over, but you're not: type any command and
+      run it, off the script.
+    advance_when:
+      - off_script: true
+
+  - text: |
+      Ctrl-S saves your edited script (here, a temporary copy).
+
+      Press Ctrl-S.
+    advance_when:
+      - unsaved: false
+
+  - text: |
+      That's it! F1 lists all the keys. Ctrl-D quits.
+
+      Write your own deck: one command per line, then
+      `teleprompt yourdeck.sh`. Thanks for trying teleprompt.

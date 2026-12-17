@@ -2,14 +2,13 @@
 """Relays the keyboard to a program, naming each key on a FIFO (spec 0001
 S13: the README's demo).
 
-    keycast FIFO HINTS -- COMMAND [ARG...]
+    keycast FIFO -- COMMAND [ARG...]
 
 COMMAND runs in a pseudo-terminal of its own; every byte goes through,
 both ways, unchanged, and the window size follows. Each key typed is
 named on FIFO as it passes ("K<TAB>label" or, for text, "T<TAB>char"),
 so that a caption shows exactly the keys the program got, when it got
-them. Ctrl-] is not relayed: it shows the next paragraph of HINTS
-("H<TAB>text"), so the tape that types the keys times the narration too.
+them.
 """
 
 import fcntl
@@ -20,9 +19,6 @@ import signal
 import sys
 import termios
 import tty
-
-# The hint key: Ctrl-], which VHS can type and no deck uses.
-HINT = b"\x1d"
 
 # Sequences named as keys, longest first when matching.
 NAMES = {
@@ -64,15 +60,13 @@ def keys(data):
 
 
 def main():
-    fifo_path, hints_path = sys.argv[1], sys.argv[2]
+    fifo_path = sys.argv[1]
     command = sys.argv[sys.argv.index("--") + 1 :]
-    with open(hints_path, encoding="utf-8") as f:
-        hints = [h.strip() for h in f.read().split("\n\n") if h.strip()]
     with open(fifo_path, "w", encoding="utf-8", buffering=1) as fifo:
-        relay(fifo, hints, command)
+        relay(fifo, command)
 
 
-def relay(fifo, hints, command):
+def relay(fifo, command):
     """Runs COMMAND, relaying the keys, naming them on FIFO."""
 
     def emit(kind, text):
@@ -90,11 +84,7 @@ def relay(fifo, hints, command):
     signal.signal(signal.SIGWINCH, follow_size)
     saved = termios.tcgetattr(sys.stdin.fileno())
     tty.setraw(sys.stdin.fileno())
-    next_hint = 0
     try:
-        if hints:
-            emit("H", hints[0])
-            next_hint = 1
         while True:
             try:
                 ready, _, _ = select.select([sys.stdin.fileno(), master], [], [])
@@ -110,11 +100,6 @@ def relay(fifo, hints, command):
                 os.write(sys.stdout.fileno(), data)
             if sys.stdin.fileno() in ready:
                 data = os.read(sys.stdin.fileno(), 4096)
-                if HINT in data:
-                    data = data.replace(HINT, b"")
-                    if next_hint < len(hints):
-                        emit("H", hints[next_hint])
-                        next_hint += 1
                 for kind, label in keys(data):
                     emit(kind, label)
                 if data:

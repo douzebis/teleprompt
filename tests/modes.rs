@@ -149,3 +149,24 @@ fn start_past_the_end_is_a_usage_error() {
     assert!(err.contains("--start 3: deck.sh has 2 commands"), "{err}");
     std::fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn check_reads_the_beats() {
+    let (dir, _) = deck("check-beats", "echo one\n");
+    std::fs::write(
+        dir.join("deck.beats"),
+        "steps:\n  - text: Run command 2.\n    advance_when:\n      - ran: 2\n",
+    )
+    .unwrap();
+    let (code, out, _) = teleprompt(&dir, &["--check", "--beats", "deck.beats", "deck.sh"]);
+    assert_eq!(code, 1, "{out}");
+    assert!(
+        out.contains("deck.beats: command 2 is named, but the deck has 1 commands"),
+        "{out}"
+    );
+    std::fs::write(dir.join("deck.beats"), "steps:\n  - text: x\n    when: 1\n").unwrap();
+    let (code, out, _) = teleprompt(&dir, &["--check", "--beats", "deck.beats", "deck.sh"]);
+    assert_eq!(code, 1, "{out}");
+    assert!(out.contains("deck.beats: line 3"), "{out}");
+    std::fs::remove_dir_all(&dir).unwrap();
+}

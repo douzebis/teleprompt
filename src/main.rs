@@ -28,6 +28,14 @@ fn main() -> ExitCode {
         print!("{}", cli::version_text());
         return ExitCode::SUCCESS;
     }
+    // Spec 0003 S5: the beats pane, which teleprompt starts in tmux.
+    if let Some(file) = &cli.mode.show_beats {
+        return app::show_beats(file);
+    }
+    // Spec 0003 S6: the tutorial, in a temporary directory.
+    if cli.mode.tutorial {
+        return tutorial(&cli);
+    }
     let Some(path) = cli.script.clone() else {
         return doctor::run(&cli);
     };
@@ -55,12 +63,15 @@ fn main() -> ExitCode {
     );
     // S10.
     if cli.mode.check {
-        let findings = check::check(
+        let mut findings = check::check(
             &path,
             &script,
             &session::Options::new().bash,
             init.as_deref(),
         );
+        if let Some(beats) = &cli.beats {
+            findings.extend(check::check_beats(beats, script.commands.len()));
+        }
         let problems = findings.iter().filter(|f| f.problem).count();
         for f in &findings {
             println!("{}: {}", if f.problem { "problem" } else { "note" }, f.text);
@@ -103,4 +114,43 @@ fn main() -> ExitCode {
     }
     rescue::on_panic();
     app::run(&cli, &path, script)
+}
+
+/// The tutorial's files (spec 0003 S6), built in.
+const TUTORIAL: &[(&str, &str)] = &[
+    ("tutorial.sh", include_str!("../tutorial/tutorial.sh")),
+    ("tutorial.init", include_str!("../tutorial/tutorial.init")),
+    ("tutorial.beats", include_str!("../tutorial/tutorial.beats")),
+];
+
+/// `--tutorial` (spec 0003 S6): its files written to a new temporary
+/// directory, presented there with their beats; the directory removed
+/// at quit.
+fn tutorial(cli: &cli::Cli) -> ExitCode {
+    let dir = std::env::temp_dir().join(format!("teleprompt-tutorial-{}", std::process::id()));
+    let written = std::fs::create_dir(&dir).and_then(|()| {
+        TUTORIAL
+            .iter()
+            .try_for_each(|(name, text)| std::fs::write(dir.join(name), text))
+    });
+    if let Err(e) = written {
+        eprintln!(
+            "teleprompt: can't write the tutorial in {}: {e}",
+            dir.display()
+        );
+        return ExitCode::FAILURE;
+    }
+    let path = dir.join("tutorial.sh");
+    let script = script::parse(TUTORIAL[0].1.as_bytes()).expect("the tutorial's deck loads");
+    let mut cli = cli.clone();
+    cli.mode.tutorial = false;
+    cli.beats = Some(dir.join("tutorial.beats"));
+    if let Err(e) = rescue::watch_signals() {
+        eprintln!("teleprompt: {e}");
+        return ExitCode::FAILURE;
+    }
+    rescue::on_panic();
+    let code = app::run(&cli, &path, script);
+    let _ = std::fs::remove_dir_all(&dir);
+    code
 }

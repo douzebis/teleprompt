@@ -504,6 +504,49 @@ pub fn run(cli: &Cli, path: &Path, script: Script) -> ExitCode {
     // Whether the session's exit hooks have run (when it ended by itself).
     let mut hooks_done = false;
 
+    // Spec 0003: the beats, where they are shown.
+    let mut beats_pane: Option<BeatsPane> = None;
+    if let Some(path) = &cli.beats {
+        let loaded = std::fs::read_to_string(path)
+            .map_err(|e| e.to_string())
+            .and_then(|text| crate::beats::parse(&text));
+        let beats = match loaded {
+            Ok(b) => b,
+            Err(e) => {
+                eprintln!("teleprompt: {}: {e}", path.display());
+                let _ = session.end(END_GRACE);
+                return ExitCode::FAILURE;
+            }
+        };
+        let show = match (&cli.beats_out, cli.beats_pane) {
+            (Some(out), _) => editor::BeatsShow::File(out.clone()),
+            (None, crate::cli::BeatsPane::Auto) if std::env::var_os("TMUX").is_some() => {
+                match BeatsPane::open() {
+                    Ok(pane) => {
+                        let file = pane.file.clone();
+                        beats_pane = Some(pane);
+                        editor::BeatsShow::File(file)
+                    }
+                    Err(e) => {
+                        note(&format!(
+                            "can't open the beats pane ({e}): beats above the prompt"
+                        ));
+                        editor::BeatsShow::Messages
+                    }
+                }
+            }
+            _ => editor::BeatsShow::Messages,
+        };
+        editor.set_beats(
+            crate::beats::Tracker::new(beats),
+            show,
+            editor::Facts {
+                file_commands: app.file_commands.clone(),
+                ..editor::Facts::default()
+            },
+        );
+    }
+
     // S7: what an end without the presenter needs, kept current.
     rescue::update(|r| {
         *r = Some(Rescue {
@@ -638,6 +681,8 @@ pub fn run(cli: &Cli, path: &Path, script: Script) -> ExitCode {
                             d.index = index.min(d.slots.len());
                         });
                         note(&format!("reloaded {name}"));
+                        let reloaded = app.file_commands.clone();
+                        editor.update_facts(|f| f.file_commands = reloaded);
                     }
                     Err(e) => note(&format!("can't reload {name}: {e}")),
                 }
@@ -646,6 +691,8 @@ pub fn run(cli: &Cli, path: &Path, script: Script) -> ExitCode {
                 let mut deck = editor.deck();
                 app.save(&mut term, &mut deck);
                 editor.with_deck(|d| *d = deck);
+                let saved = app.file_commands.clone();
+                editor.update_facts(|f| f.file_commands = saved);
             }
             Action::Quit => {
                 let deck = editor.deck();
@@ -678,14 +725,21 @@ pub fn run(cli: &Cli, path: &Path, script: Script) -> ExitCode {
             }
             Action::Run(text) => {
                 let (at_end, index) = editor.with_deck(|d| (d.at_end(), d.index));
+                let mut ran: Option<i32> = None;
                 if !editor::is_inert(&text) {
                     match relay::run_step(&mut term, &mut session, Some(&winch), index + 1, &text) {
                         Ok(StepEnd::Done {
-                            typeahead: keys, ..
+                            typeahead: keys,
+                            outcome,
                         }) => {
                             // Keys still pending from before the step come
                             // first, then those it left unread.
                             typeahead.extend(keys);
+                            // What the beats know of it (spec 0003 S2),
+                            // given once the deck has moved on.
+                            if let Outcome::Ran(r) = outcome {
+                                ran = Some(r.status);
+                            }
                         }
                         Ok(StepEnd::Exited(status)) => {
                             let hooks = session.hooks().to_vec();
@@ -730,6 +784,22 @@ pub fn run(cli: &Cli, path: &Path, script: Script) -> ExitCode {
                 if !at_end {
                     editor.with_deck(|d| d.index += 1);
                 }
+                // The beats see the step's result with the deck as the
+                // presenter now sees it (spec 0003 S3).
+                if let Some(status) = ran {
+                    editor.update_facts(|f| {
+                        if at_end {
+                            f.off_script = true;
+                        } else {
+                            f.ran.insert(index + 1);
+                            if status == 0 {
+                                f.failed.remove(&(index + 1));
+                            } else {
+                                f.failed.insert(index + 1);
+                            }
+                        }
+                    });
+                }
             }
         }
     }
@@ -743,6 +813,130 @@ pub fn run(cli: &Cli, path: &Path, script: Script) -> ExitCode {
         run_hooks(&mut term, &mut session, &winch, &hooks, &cwd);
     }
     let _ = session.end(END_GRACE);
+    drop(beats_pane);
     let _ = term.restore();
     ExitCode::SUCCESS
+}
+
+/// The beats' pane in tmux (spec 0003 S5): teleprompt itself, in its pane
+/// mode, beside teleprompt, the focus kept here; closed when this ends.
+struct BeatsPane {
+    file: PathBuf,
+    id: String,
+}
+
+impl BeatsPane {
+    fn open() -> std::io::Result<BeatsPane> {
+        let file = std::env::temp_dir().join(format!("teleprompt-beats-{}", std::process::id()));
+        std::fs::write(&file, "")?;
+        let me = std::env::current_exe()?;
+        let command = format!(
+            "TELEPROMPT_BEATS_PARENT={} {} --show-beats {}",
+            std::process::id(),
+            shell_quote(&me.to_string_lossy()),
+            shell_quote(&file.to_string_lossy())
+        );
+        let out = std::process::Command::new("tmux")
+            .args([
+                "split-window",
+                "-h",
+                "-l",
+                "40",
+                "-d",
+                "-P",
+                "-F",
+                "#{pane_id}",
+                &command,
+            ])
+            .output()?;
+        if !out.status.success() {
+            return Err(std::io::Error::other(
+                String::from_utf8_lossy(&out.stderr).trim().to_string(),
+            ));
+        }
+        Ok(BeatsPane {
+            file,
+            id: String::from_utf8_lossy(&out.stdout).trim().to_string(),
+        })
+    }
+}
+
+impl Drop for BeatsPane {
+    fn drop(&mut self) {
+        let _ = std::process::Command::new("tmux")
+            .args(["kill-pane", "-t", &self.id])
+            .status();
+        let _ = std::fs::remove_file(&self.file);
+    }
+}
+
+/// The beats pane's own loop (spec 0003 S5, `--show-beats FILE`): shows
+/// the title, the step's number and its text, redrawn when the file
+/// changes; ends when teleprompt does.
+pub fn show_beats(file: &Path) -> ExitCode {
+    use std::io::Write;
+    let parent: Option<libc::pid_t> = std::env::var("TELEPROMPT_BEATS_PARENT")
+        .ok()
+        .and_then(|p| p.parse().ok());
+    let mut shown = None;
+    print!("\x1b[?25l");
+    loop {
+        // SAFETY: kill with signal 0 only checks that the process exists.
+        let alive = parent.is_none_or(|p| unsafe { libc::kill(p, 0) } == 0);
+        let Ok(content) = std::fs::read_to_string(file) else {
+            break;
+        };
+        if !alive {
+            break;
+        }
+        let size = pane_width();
+        if shown.as_ref() != Some(&(content.clone(), size)) {
+            let mut lines = content.lines();
+            let title = lines.next().unwrap_or("");
+            let step = lines.next().unwrap_or("");
+            let mut out = String::from("\x1b[H\x1b[2J");
+            out.push_str(&format!(
+                "\x1b[1;36m {title}\x1b[0m\x1b[2m  {step}\x1b[0m\r\n\r\n"
+            ));
+            for line in lines {
+                for piece in wrap(line, size - 2) {
+                    out.push_str(&format!(" {piece}\r\n"));
+                }
+            }
+            out.push_str("\r\n\x1b[2m Ctrl-] next · Ctrl-\\ previous\x1b[0m");
+            let mut stdout = std::io::stdout();
+            let _ = stdout.write_all(out.as_bytes());
+            let _ = stdout.flush();
+            shown = Some((content, size));
+        }
+        std::thread::sleep(Duration::from_millis(100));
+    }
+    ExitCode::SUCCESS
+}
+
+/// The pane's width in columns (at least 20).
+fn pane_width() -> usize {
+    // SAFETY: TIOCGWINSZ fills in a zeroed struct from standard output.
+    unsafe {
+        let mut s: libc::winsize = std::mem::zeroed();
+        libc::ioctl(1, libc::TIOCGWINSZ as _, &mut s);
+        s.ws_col.max(20) as usize
+    }
+}
+
+/// Words wrapped to `width` columns (a line of its own kept empty).
+fn wrap(line: &str, width: usize) -> Vec<String> {
+    let mut out = vec![String::new()];
+    for word in line.split(' ') {
+        let last = out.last_mut().expect("one line");
+        if !last.is_empty() && last.chars().count() + 1 + word.chars().count() > width {
+            out.push(word.to_string());
+        } else {
+            if !last.is_empty() {
+                last.push(' ');
+            }
+            last.push_str(word);
+        }
+    }
+    out
 }

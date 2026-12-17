@@ -37,7 +37,12 @@ let
     filter =
       path: type:
       !(pkgs.lib.hasPrefix (toString ./attic) path)
-      && (crane.filterCargoSources path type || pkgs.lib.hasSuffix "/README.md" path);
+      && (
+        crane.filterCargoSources path type
+        || pkgs.lib.hasSuffix "/README.md" path
+        # The tutorial, built into the binary (spec 0003 S6).
+        || pkgs.lib.hasInfix "/tutorial" path
+      );
   };
 
   version = (pkgs.lib.importTOML ./Cargo.toml).package.version;

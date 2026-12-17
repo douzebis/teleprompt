@@ -53,6 +53,9 @@ Then:
 The comment line shows too: Enter moves past it without running
 anything, a natural place to pause and talk.
 
+To learn the keys hands-on: `teleprompt --tutorial`. Its hints follow
+what you do (inside tmux, in a pane beside it).
+
 ## The keys
 
 | key | action |
@@ -119,6 +122,23 @@ real Bash, and you can change them live.
   `.svg` (an image): shown on a cleared screen before the first command.
   Or `--splash-cmd 'figlet -c "My talk"'` to draw the title with any
   tool.
+
+**Beats:** `--beats talk.beats` shows hints that follow the session, one
+at a time: each step says what to do, and gives way to the next once it
+is done (a command run, edited, reached; `(end)`; a save). Inside tmux
+they get a pane beside teleprompt; elsewhere they print above the
+prompt; Ctrl-] and Ctrl-\ move between them by hand. The format is
+protolens's:
+
+    title: My talk
+    steps:
+      - text: Run the first command.
+        advance_when:
+          - ran: 1
+      - text: Now edit the pipeline, and run it again.
+        advance_when:
+          - edited: 3
+          - command: 4
 
 **Cleaning up:** `teleprompt_at_exit 'kill $server_pid'` in the init
 file or a command registers a command that runs when you quit, so a

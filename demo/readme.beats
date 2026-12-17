@@ -1,0 +1,22 @@
+title: Who's hammering our server?
+steps:
+  - text: A demo is a script, each command typed in advance. Enter runs it, for real.
+    advance_when:
+      - ran: 1
+  - text: "It's a real shell: the cd carries over."
+    advance_when:
+      - ran: 2
+  - text: Who is hammering our server? A pipeline finds out.
+    advance_when:
+      - ran: 3
+  - text: "Change your mind live: Up to the pipeline, edit -f1 into -f7 (the path)."
+    advance_when:
+      - edited: 3
+      - command: 4
+  - text: Full-screen programs work too.
+    advance_when:
+      - ran: 4
+  - text: "The end of the script, and an audience question: just type it."
+    advance_when:
+      - off_script: true
+  - text: "535 failed logins: a brute force on /login."

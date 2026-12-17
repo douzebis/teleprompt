@@ -183,6 +183,35 @@ pub fn check(
     findings
 }
 
+/// `--check` with `--beats` (spec 0003 S1): the beat file reads, and each
+/// predicate names a command the deck has.
+pub fn check_beats(path: &Path, count: usize) -> Vec<Finding> {
+    let name = path.display();
+    let text = match std::fs::read_to_string(path) {
+        Ok(t) => t,
+        Err(e) => {
+            return vec![Finding {
+                problem: true,
+                text: format!("can't read the beats {name}: {e}"),
+            }]
+        }
+    };
+    match crate::beats::parse(&text) {
+        Err(e) => vec![Finding {
+            problem: true,
+            text: format!("{name}: {e}"),
+        }],
+        Ok(beats) => crate::beats::named_commands(&beats)
+            .into_iter()
+            .filter(|&n| n == 0 || n > count)
+            .map(|n| Finding {
+                problem: true,
+                text: format!("{name}: command {n} is named, but the deck has {count} commands"),
+            })
+            .collect(),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

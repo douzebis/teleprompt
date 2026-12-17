@@ -757,9 +757,8 @@ The README decides whether people try it. In this order:
    about 1.5 seconds (typed text shown as words). A small helper,
    `demo/keycast`, relays the keys to teleprompt unchanged and names
    each on the right as it passes, so the captions are the keys
-   teleprompt received, when it received them; the hints advance on a
-   key no deck uses, swallowed by the helper, so the tape times them
-   too (Ctrl-], which VHS can type). Made reproducibly from
+   teleprompt received, when it received them; the hints are the deck's
+   beats (spec 0003), following the session. Made reproducibly from
    `demo/readme.tape` with VHS (charmbracelet/vhs, in nixpkgs), so that
    it is regenerated when the program changes, not hand-recorded:
    `nix-build -A readme-gif` (VHS's headless browser runs in the Nix
@@ -785,10 +784,9 @@ The README decides whether people try it. In this order:
 8. **License, contributing.**
 
 `demo/` holds the README's deck (`readme.sh`, `readme.init`,
-`readme.splash.ans`), usable as a template; the stage (`stage`,
-`tmux.conf`, `keycast`, `keyshow`, `readme.hints`); the VHS tape; the
-GIF. The stage also works live, a person typing: a tutorial can use it,
-with a deck and hints of its own.
+`readme.splash.ans`, `readme.beats`), usable as a template; the stage
+(`stage`, `tmux.conf`, `keycast`, `keyshow`); the VHS tape; the GIF.
+The tutorial is `teleprompt --tutorial` (spec 0003).
 
 ## Decisions
 

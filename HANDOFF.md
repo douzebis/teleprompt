@@ -124,8 +124,8 @@ On `main`, committed at the maintainer's word, pushed to
    colors (D11, `lexer::kinds`). All of spec 0001 is implemented.
 6. ~~The README and the demo~~ (S13): done 2026-12-17; the GIF by
    `nix-build -A readme-gif` (demo/: the deck, the two-pane stage, the
-   tape). Proposed next: a tutorial on the same stage (a deck and hints
-   teaching the keys).
+   tape); spec 0003, beats and `teleprompt --tutorial`, implemented
+   2026-12-17 (`src/beats.rs`, `tutorial/`).
 7. **Release 0.1.0:** the steps in `docs/releasing.md`; the nixpkgs
    PR (`teleprompt: init at 0.1.0`) with a PR description and a briefing
    for review, as the prototools PRs had (`../oss-prototools/nixpkgs/pr-*.md`

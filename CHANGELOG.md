@@ -65,5 +65,10 @@ SPDX-License-Identifier: MIT
 - The README, with an animated demo ("Who's hammering our server?")
   made reproducibly by `nix-build -A readme-gif`: teleprompt in one pane,
   the story's hints and the keys pressed in the other.
+- Beats (`--beats FILE`, protolens's format): hints that follow the
+  session, each giving way once done; in a tmux pane beside teleprompt,
+  or above the prompt; Ctrl-] and Ctrl-\\ move between them by hand.
+- `teleprompt --tutorial`: a deck and its beats, built in, teaching the
+  keys step by step.
 - Releases: from a tag, uploaded to crates.io after the nixpkgs recipe
   builds and the maintainer approves (`docs/releasing.md`).

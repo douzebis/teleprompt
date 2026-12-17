@@ -73,7 +73,7 @@ pub fn parse() -> Cli {
     }
 }
 
-#[derive(Debug, Parser)]
+#[derive(Debug, Clone, Parser)]
 #[command(
     name = "teleprompt",
     version,
@@ -85,8 +85,8 @@ pub struct Cli {
     /// The script (deck) to present.
     #[arg(
         value_name = "SCRIPT",
-        required_unless_present_any = ["doctor", "version"],
-        conflicts_with = "doctor",
+        required_unless_present_any = ["doctor", "version", "tutorial", "show_beats"],
+        conflicts_with_all = ["doctor", "tutorial", "show_beats"],
         value_hint = clap::ValueHint::FilePath
     )]
     pub script: Option<PathBuf>,
@@ -141,6 +141,27 @@ pub struct Cli {
     /// Colors: auto (unless NO_COLOR is set or TERM is dumb), always, never.
     #[arg(long, value_enum, value_name = "WHEN", default_value = "auto")]
     pub color: ColorChoice,
+
+    // Spec 0003.
+    /// Hints that follow the session: a beat file (protolens's format).
+    #[arg(long, value_name = "FILE", value_hint = clap::ValueHint::FilePath)]
+    pub beats: Option<PathBuf>,
+
+    /// Where beats are shown: auto (a tmux pane beside teleprompt when
+    /// inside tmux, else above the prompt), never (above the prompt).
+    #[arg(long, value_enum, value_name = "WHERE", default_value = "auto")]
+    pub beats_pane: BeatsPane,
+
+    /// The current beat written to FILE, and shown nowhere else (for a
+    /// stage that draws its own pane, as the README's demo does).
+    #[arg(long, value_name = "FILE", hide = true)]
+    pub beats_out: Option<PathBuf>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+pub enum BeatsPane {
+    Auto,
+    Never,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
@@ -170,7 +191,7 @@ impl ColorChoice {
 
 /// What teleprompt does: present the script (none of these), or one of
 /// these.
-#[derive(Debug, Args)]
+#[derive(Debug, Clone, Args)]
 #[group(multiple = false)]
 pub struct Mode {
     // S10.
@@ -191,6 +212,17 @@ pub struct Mode {
     /// Print the version, and the Bash teleprompt would run.
     #[arg(short = 'V', long, exclusive = true)]
     pub version: bool,
+
+    // Spec 0003 S6.
+    /// The tutorial: a deck and its beats, built in, run in a temporary
+    /// directory.
+    #[arg(long)]
+    pub tutorial: bool,
+
+    /// The beats pane itself (spec 0003 S5): shows the beat FILE holds,
+    /// redrawn when it changes. Started by teleprompt in tmux.
+    #[arg(long, value_name = "FILE", hide = true)]
+    pub show_beats: Option<PathBuf>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
@@ -349,6 +381,20 @@ mod tests {
             parse(&["--color", "never", "deck.sh"]).unwrap().color,
             ColorChoice::Never
         );
+    }
+
+    #[test]
+    fn the_tutorial_and_the_pane_take_no_script() {
+        assert!(parse(&["--tutorial"]).unwrap().mode.tutorial);
+        assert!(parse(&["--show-beats", "f"])
+            .unwrap()
+            .mode
+            .show_beats
+            .is_some());
+        assert!(parse(&["--tutorial", "deck.sh"]).is_err());
+        assert!(parse(&["--tutorial", "--check"]).is_err());
+        let cli = parse(&["--beats", "b.yaml", "--beats-pane", "never", "deck.sh"]).unwrap();
+        assert_eq!(cli.beats_pane, BeatsPane::Never);
     }
 
     #[test]

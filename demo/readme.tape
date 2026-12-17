@@ -1,6 +1,6 @@
 # The README's demo (spec 0001 S13): "Who's hammering our server?",
-# teleprompt on the left, hints and keys on the right (demo/stage). Ctrl+]
-# shows the next hint (keycast swallows it). Make it with demo/make-gif or
+# teleprompt on the left, its beats and the keys pressed on the right
+# (demo/stage). The beats follow the session (spec 0003 S8). Made by
 # `nix-build -A readme-gif`.
 
 Output readme.gif
@@ -24,11 +24,9 @@ Show
 Sleep 3.5s
 
 # cd: the prompt follows.
-Ctrl+]
 Sleep 1.5s
 Enter
 Sleep 1.5s
-Ctrl+]
 Sleep 2s
 
 # wc
@@ -36,13 +34,11 @@ Enter
 Sleep 2s
 
 # Who is hammering us?
-Ctrl+]
 Sleep 1.5s
 Enter
 Sleep 3s
 
 # Edit live: -f1 becomes -f7.
-Ctrl+]
 Sleep 1.5s
 Up
 Sleep 0.8s
@@ -57,7 +53,6 @@ Enter
 Sleep 3s
 
 # less, a search, q.
-Ctrl+]
 Sleep 1.2s
 Enter
 Sleep 1.5s
@@ -68,11 +63,9 @@ Type "q"
 Sleep 1s
 
 # (end): an audience question, typed.
-Ctrl+]
 Sleep 1.5s
 Type "grep -c ' 401 ' access.log"
 Sleep 0.6s
 Enter
 Sleep 1.5s
-Ctrl+]
 Sleep 3.5s

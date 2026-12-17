@@ -919,3 +919,131 @@ fn an_unwritable_script_is_saved_as_a_copy() {
         "echo one\n"
     );
 }
+
+#[test]
+fn the_tutorial_beats_follow_the_session() {
+    let argv = [
+        env!("CARGO_BIN_EXE_teleprompt").to_string(),
+        "--tutorial".into(),
+    ];
+    let mut s = Screen::spawn("tutorial", "", &argv);
+    let pid = s.child.id();
+    s.wait_text("Press Enter to run it.");
+    s.keys(ENTER);
+    s.wait_text("It ran, for real");
+    s.keys(ENTER);
+    s.wait_text("shell is real; a cd carries over");
+    s.keys(b"\x1b[A");
+    s.wait_text("Press Down to come back to command 3.");
+    // By hand: Ctrl-] the next beat, Ctrl-\ the previous.
+    s.keys(b"\x1d");
+    s.wait_text("Command 3 asks to be edited");
+    s.keys(b"\x1c");
+    s.wait("the previous beat shown again", |rows| {
+        rows.iter()
+            .filter(|r| r.contains("Press Down to come back"))
+            .count()
+            == 2
+    });
+    s.keys(CTRL_D);
+    s.wait_text("Quit? (y/N)");
+    s.keys(b"y");
+    assert_eq!(s.exit_code(), 0);
+    let dir = std::env::temp_dir().join(format!("teleprompt-tutorial-{pid}"));
+    assert!(!dir.exists(), "{} left behind", dir.display());
+}
+
+const BEATS: &str = "title: Two beats
+steps:
+  - text: Run the first command.
+    advance_when:
+      - ran: 1
+  - text: Well done.
+";
+
+#[test]
+fn inside_tmux_the_beats_get_a_pane() {
+    let dir = std::env::temp_dir().join(format!("teleprompt-app-tmux-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(dir.join("bin")).unwrap();
+    std::fs::write(dir.join("deck.beats"), BEATS).unwrap();
+    // A tmux that records what it is asked, and answers a pane id.
+    let fake = dir.join("bin/tmux");
+    std::fs::write(
+        &fake,
+        "#!/bin/sh\necho \"$*\" >> \"$(dirname \"$0\")/../tmux.log\"\necho %42\n",
+    )
+    .unwrap();
+    use std::os::unix::fs::PermissionsExt;
+    std::fs::set_permissions(&fake, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let path = format!(
+        "{}:{}",
+        dir.join("bin").display(),
+        std::env::var("PATH").unwrap()
+    );
+    let argv = [
+        env!("CARGO_BIN_EXE_teleprompt").to_string(),
+        "--beats".into(),
+        "deck.beats".into(),
+        "deck.sh".into(),
+    ];
+    let env = [
+        ("TMUX".to_string(), "fake".to_string()),
+        ("PATH".to_string(), path),
+    ];
+    let mut s = Screen::spawn_with(dir.clone(), "echo one\n", &argv, &env);
+    s.wait_cursor_row("[deck:~ (1/1)]$ echo one");
+    let log = std::fs::read_to_string(dir.join("tmux.log")).unwrap();
+    assert!(
+        log.starts_with("split-window -h -l 40 -d -P -F #{pane_id} TELEPROMPT_BEATS_PARENT="),
+        "{log}"
+    );
+    let file = log
+        .split("--show-beats ")
+        .nth(1)
+        .unwrap()
+        .trim()
+        .trim_matches('\'')
+        .to_string();
+    assert_eq!(
+        std::fs::read_to_string(&file).unwrap(),
+        "Two beats\n1/2\nRun the first command.\n"
+    );
+    // Beats aren't printed above the prompt then.
+    assert!(!s.text().contains("Run the first command."), "{}", s.text());
+    s.keys(ENTER);
+    s.wait_row("one");
+    let deadline = Instant::now() + LIMIT;
+    while std::fs::read_to_string(&file).unwrap_or_default() != "Two beats\n2/2\nWell done.\n" {
+        assert!(Instant::now() < deadline, "the beat didn't move");
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    s.wait_cursor_row("[deck:~ (end)]$");
+    s.keys(CTRL_D);
+    s.wait_text("Quit? (y/N)");
+    s.keys(b"y");
+    assert_eq!(s.exit_code(), 0);
+    let log = std::fs::read_to_string(dir.join("tmux.log")).unwrap();
+    assert!(log.contains("kill-pane -t %42"), "{log}");
+    assert!(!std::path::Path::new(&file).exists());
+}
+
+#[test]
+fn the_beats_pane_shows_the_file_until_it_goes() {
+    let dir = std::env::temp_dir().join(format!("teleprompt-app-pane-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("beat"), "The title\n3/9\nDo this, then that.\n").unwrap();
+    let argv = [
+        env!("CARGO_BIN_EXE_teleprompt").to_string(),
+        "--show-beats".into(),
+        "beat".into(),
+    ];
+    let mut s = Screen::spawn_in(dir.clone(), "", &argv);
+    s.wait_text("The title  3/9");
+    s.wait_text("Do this, then that.");
+    std::fs::write(dir.join("beat"), "The title\n4/9\nNow the next.\n").unwrap();
+    s.wait_text("Now the next.");
+    std::fs::remove_file(dir.join("beat")).unwrap();
+    assert_eq!(s.exit_code(), 0);
+}

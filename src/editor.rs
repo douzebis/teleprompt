@@ -458,6 +458,98 @@ struct State {
     /// S6's off-screen note, shown as a hint while the line and cursor
     /// are as they were when a key was refused.
     note: Option<(String, usize)>,
+    /// Spec 0003: the beats, if any.
+    beats: Option<BeatsRun>,
+}
+
+/// Where beats are shown (spec 0003 S5).
+#[derive(Debug, Clone)]
+pub enum BeatsShow {
+    /// Above the prompt, as messages.
+    Messages,
+    /// In a file a pane (or a stage) shows: the title, `k/n`, the text.
+    File(std::path::PathBuf),
+}
+
+/// What the program knows of the session, for the beats' predicates
+/// (spec 0003 S2): the editor knows the rest.
+#[derive(Debug, Clone, Default)]
+pub struct Facts {
+    pub ran: std::collections::BTreeSet<usize>,
+    pub failed: std::collections::BTreeSet<usize>,
+    pub off_script: bool,
+    /// The commands as last loaded or saved.
+    pub file_commands: Vec<String>,
+}
+
+struct BeatsRun {
+    tracker: crate::beats::Tracker,
+    show: BeatsShow,
+    facts: Facts,
+}
+
+impl State {
+    /// The state the beats' predicates read, the line being edited
+    /// included.
+    fn beats_state(&self, facts: &Facts) -> crate::beats::State {
+        let mut texts = self.deck.texts();
+        if let (false, Some(current)) = (self.deck.at_end(), &self.current) {
+            texts[self.deck.index] = current.clone();
+        }
+        let edited = texts
+            .iter()
+            .zip(&self.deck.slots)
+            .enumerate()
+            .filter(|(_, (text, slot))| **text != slot.saved)
+            .map(|(i, _)| i + 1)
+            .collect();
+        crate::beats::State {
+            command: (!self.deck.at_end()).then_some(self.deck.index + 1),
+            ran: facts.ran.clone(),
+            failed: facts.failed.clone(),
+            edited,
+            count: self.deck.slots.len(),
+            off_script: facts.off_script,
+            searching: self.mode != Mode::Normal,
+            unsaved: texts != facts.file_commands,
+        }
+    }
+
+    /// Checks the beats (spec 0003 S3); shows the current one if it
+    /// changed.
+    fn check_beats(&mut self, printer: &Printer) {
+        let Some(run) = self.beats.as_ref() else {
+            return;
+        };
+        let state = self.beats_state(&run.facts);
+        let run = self.beats.as_mut().expect("checked");
+        if run.tracker.check(&state) {
+            show_beat(run, printer);
+        }
+    }
+}
+
+/// Shows the current beat where it goes (spec 0003 S5).
+fn show_beat(run: &BeatsRun, printer: &Printer) {
+    let (k, text) = run.tracker.current();
+    match &run.show {
+        BeatsShow::Messages => {
+            let _ = printer
+                .lock()
+                .expect("printer")
+                .print(format!("\n{text}\n"));
+        }
+        BeatsShow::File(path) => {
+            let content = format!(
+                "{}\n{}/{}\n{text}\n",
+                run.tracker.title().unwrap_or(""),
+                k + 1,
+                run.tracker.len()
+            );
+            // Whole or not at all, for the pane reading it.
+            let _ = crate::save::write_atomically(path, content.as_bytes());
+        }
+    }
 }
 
 type Shared = Arc<Mutex<State>>;
@@ -466,6 +558,7 @@ type Printer = Arc<Mutex<Box<dyn ExternalPrinter + Send>>>;
 struct TeleHelper {
     state: Shared,
     files: FilenameCompleter,
+    printer: Printer,
     /// D11: colors at all.
     color: bool,
 }
@@ -572,7 +665,10 @@ impl Highlighter for TeleHelper {
     fn highlight<'l>(&self, line: &'l str, _pos: usize) -> Cow<'l, str> {
         let accepted = {
             let mut st = self.state.lock().expect("state");
-            st.current = Some(line.to_string());
+            if st.mode == Mode::Normal {
+                st.current = Some(line.to_string());
+            }
+            st.check_beats(&self.printer);
             st.accepted
         };
         let mini = self.state.lock().expect("state").mode != Mode::Normal;
@@ -701,6 +797,8 @@ enum Key {
     Cancel,
     /// Every other key: refused if it would take the cursor off screen.
     Fence,
+    /// Ctrl-], Ctrl-\\: the next, the previous beat (spec 0003 S4).
+    Beat(bool),
 }
 
 struct Handler {
@@ -799,6 +897,14 @@ impl ConditionalEventHandler for Handler {
                 }
                 // Editing keys keep their meaning (Ctrl-D deletes).
                 (Key::CtrlD | Key::UndoGuard | Key::Fence, _) => return None,
+                (Key::Beat(forward), _) => {
+                    if let Some(run) = st.beats.as_mut() {
+                        if run.tracker.step(forward) {
+                            show_beat(run, &self.printer);
+                        }
+                    }
+                    Cmd::Noop
+                }
                 _ => Cmd::Noop,
             });
         }
@@ -933,6 +1039,14 @@ impl ConditionalEventHandler for Handler {
                 Some(Cmd::AcceptLine)
             }
             Key::Cancel => Some(Cmd::Noop),
+            Key::Beat(forward) => {
+                if let Some(run) = st.beats.as_mut() {
+                    if run.tracker.step(forward) {
+                        show_beat(run, &self.printer);
+                    }
+                }
+                Some(Cmd::Noop)
+            }
             Key::Fence => {
                 let Event::KeySeq(keys) = event else {
                     return None;
@@ -988,16 +1102,18 @@ impl Editor {
             mini: None,
             prompt: String::new(),
             note: None,
+            beats: None,
         }));
         let config = Config::builder().auto_add_history(false).build();
         let mut rl: Rustyline<TeleHelper, OneEntry> =
             Rustyline::with_history(config, OneEntry(state.clone()))?;
+        let printer: Printer = Arc::new(Mutex::new(Box::new(rl.create_external_printer()?)));
         rl.set_helper(Some(TeleHelper {
             state: state.clone(),
             files: FilenameCompleter::new(),
+            printer: printer.clone(),
             color,
         }));
-        let printer: Printer = Arc::new(Mutex::new(Box::new(rl.create_external_printer()?)));
         let mut editor = Editor {
             rl,
             state,
@@ -1037,6 +1153,8 @@ impl Editor {
             (chord('r'), Key::Reload),
             (plain(KeyCode::Esc), Key::Cancel),
             (Event::from(KeyEvent::ctrl('G')), Key::Cancel),
+            (Event::from(KeyEvent::ctrl(']')), Key::Beat(true)),
+            (Event::from(KeyEvent::ctrl('\\')), Key::Beat(false)),
             (Event::Any, Key::Fence),
         ];
         for (event, key) in bindings {
@@ -1091,6 +1209,29 @@ impl Editor {
             }
             Some(texts)
         })
+    }
+
+    /// Starts the beats (spec 0003): shows the first, after checking it.
+    pub fn set_beats(&self, tracker: crate::beats::Tracker, show: BeatsShow, facts: Facts) {
+        let mut st = self.state.lock().expect("state");
+        st.beats = Some(BeatsRun {
+            tracker,
+            show,
+            facts,
+        });
+        let run = st.beats.as_ref().expect("set");
+        show_beat(run, &self.printer);
+        st.check_beats(&self.printer);
+    }
+
+    /// What the program knows changed (a command ran, a save): the beats
+    /// are checked again (spec 0003 S3).
+    pub fn update_facts(&self, f: impl FnOnce(&mut Facts)) {
+        let mut st = self.state.lock().expect("state");
+        if let Some(run) = st.beats.as_mut() {
+            f(&mut run.facts);
+        }
+        st.check_beats(&self.printer);
     }
 
     pub fn set_info(&self, info: PromptInfo) {

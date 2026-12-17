@@ -18,6 +18,8 @@ categories   = ["command-line-utilities"]
 include      = [
     "/src",
     "/tests",
+    # The tutorial's deck and beats, built into the binary (spec 0003 S6).
+    "/tutorial",
     "/Cargo.toml",
     "/Cargo.lock",
     "/README.md",
@@ -38,6 +40,9 @@ icy_sixel     = "0.7.0"
 image         = { version = "0.25.9", default-features = false, features = ["gif", "jpeg", "png"] }
 libc          = "0.2.191"
 resvg         = { version = "0.50.0", optional = true }
+# Beats (spec 0003): YAML in protolens's format, read as protolens reads it.
+serde         = { version = "1.0.230", features = ["derive"] }
+serde_norway  = "0.9.42"
 # Pinned: commands are swapped into the editor through its history
 # navigation, which an upgrade could change; upgrades are deliberate, with
 # the display tests passing (spec 0001 D2). buffer-redux: keys typed past

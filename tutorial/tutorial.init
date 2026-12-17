@@ -1,0 +1,3 @@
+# teleprompt's tutorial (spec 0003 S6): it runs in its own temporary
+# directory, which teleprompt removes when you quit.
+cd "$(dirname "$TELEPROMPT_SCRIPT")"

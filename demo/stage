@@ -7,8 +7,11 @@ demo=$(cd "$(dirname "$0")" && pwd)
 teleprompt=${TELEPROMPT:-teleprompt}
 fifo=$(mktemp -u)
 mkfifo "$fifo"
+beat=$(mktemp)
 cd "$demo"
+# The beats follow the session (spec 0003 S8); teleprompt keeps the
+# current one in $beat, which keyshow shows above the keys.
 exec tmux -u -f "$demo/tmux.conf" new-session -x 120 -y 32 \
-    "$demo/keycast $fifo $demo/readme.hints -- $teleprompt --color always readme.sh" \; \
-    split-window -h -l 38 "$demo/keyshow $fifo" \; \
+    "$demo/keycast $fifo -- $teleprompt --color always --beats readme.beats --beats-out $beat readme.sh" \; \
+    split-window -h -l 38 "$demo/keyshow $fifo $beat" \; \
     select-pane -L

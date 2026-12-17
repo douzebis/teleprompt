@@ -7,6 +7,7 @@
 //! and does nothing else yet.
 
 pub mod app;
+pub mod beats;
 pub mod check;
 pub mod cli;
 pub mod doctor;
