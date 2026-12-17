@@ -17,6 +17,7 @@ use crate::rescue::{self, Rescue};
 use crate::save;
 use crate::script::{self, Script};
 use crate::session::{self, Event, Outcome, Session};
+use crate::{picture, probe, splash};
 
 /// S7: after the hang-up, Bash has 3 seconds before SIGTERM, then 2 more
 /// before SIGKILL.
@@ -258,6 +259,89 @@ fn read(
     })
 }
 
+/// S9's probe, or the choice made without it; and the keys typed while
+/// it ran.
+pub fn detect(
+    term: &mut Terminal,
+    chosen: Option<crate::cli::Graphics>,
+    color: bool,
+) -> (probe::Decision, Vec<u8>) {
+    let env = probe::Env::from_process(color);
+    if let Some(decision) = probe::without_asking(chosen, &env) {
+        return (with_cell(decision, term), Vec::new());
+    }
+    match probe::ask(term) {
+        Ok(Ok(answers)) => {
+            let keys = answers.keys.clone();
+            (with_cell(probe::decide(Some(&answers), &env), term), keys)
+        }
+        Ok(Err(keys)) => {
+            note("the terminal answered no question: no images (see teleprompt --doctor, --graphics)");
+            (probe::decide(None, &env), keys)
+        }
+        Err(_) => (probe::decide(None, &env), Vec::new()),
+    }
+}
+
+/// The cell size in pixels from the terminal's size, when it didn't say.
+fn with_cell(mut decision: probe::Decision, term: &Terminal) -> probe::Decision {
+    if decision.cell.is_none() {
+        if let Ok(s) = term.size() {
+            if s.ws_xpixel > 0 && s.ws_ypixel > 0 && s.ws_row > 0 && s.ws_col > 0 {
+                decision.cell = Some((s.ws_ypixel / s.ws_row, s.ws_xpixel / s.ws_col));
+            }
+        }
+    }
+    decision
+}
+
+/// Shows the splash (S8); never stops the demo.
+fn show_splash(
+    term: &mut Terminal,
+    session: &mut Session,
+    winch: &Winch,
+    source: &splash::Source,
+    decision: &probe::Decision,
+    color: bool,
+) {
+    use std::io::Write;
+    if !term.dumb {
+        print!("\x1b[H\x1b[2J");
+        let _ = std::io::stdout().flush();
+    }
+    match source {
+        splash::Source::File(path) => {
+            let size = term.size().map_or((24, 80), |s| (s.ws_row, s.ws_col));
+            let target = picture::Target {
+                graphics: decision.graphics,
+                screen: size,
+                cell: decision.cell,
+                truecolor: probe::Env::from_process(color).truecolor(),
+            };
+            match splash::render_file(path, &target, color) {
+                Ok(bytes) => {
+                    let mut out = std::io::stdout();
+                    let _ = out.write_all(&bytes);
+                    let _ = out.flush();
+                }
+                Err(e) => note(&format!(
+                    "the splash {} can't be shown: {e}",
+                    path.display()
+                )),
+            }
+        }
+        splash::Source::Command(command) => {
+            match relay::run_step(term, session, Some(winch), 0, command) {
+                Ok(StepEnd::Done {
+                    outcome: Outcome::Ran(r),
+                    ..
+                }) if r.status == 0 => {}
+                _ => note(&format!("the splash command failed: {command}")),
+            }
+        }
+    }
+}
+
 /// Presents the script; the program's exit status.
 pub fn run(cli: &Cli, path: &Path, script: Script) -> ExitCode {
     let color = cli.color.resolve(
@@ -286,8 +370,10 @@ pub fn run(cli: &Cli, path: &Path, script: Script) -> ExitCode {
     let init = if cli.no_init {
         None
     } else {
-        cli.init.clone().or(siblings.init)
+        cli.init.clone().or(siblings.init.clone())
     };
+    // S9: what the terminal can do, asked once; keys typed meanwhile kept.
+    let (decision, startup_keys) = detect(&mut term, cli.graphics, color);
     let template = cli
         .prompt
         .clone()
@@ -329,6 +415,20 @@ pub fn run(cli: &Cli, path: &Path, script: Script) -> ExitCode {
         }
     };
 
+    // S8: the splash on a cleared screen, then the F1 reminder.
+    if !cli.no_splash {
+        let source = splash::source(
+            false,
+            cli.splash_cmd.as_deref(),
+            cli.splash.as_deref(),
+            siblings.splash.as_deref(),
+        );
+        if let Some(source) = source {
+            show_splash(&mut term, &mut session, &winch, &source, &decision, color);
+        }
+        note("F1 or Ctrl-X h: the keys");
+    }
+
     let mut deck = Deck::new(commands);
     if let Some(n) = cli.start {
         deck.index = (n as usize - 1).min(deck.slots.len());
@@ -348,7 +448,7 @@ pub fn run(cli: &Cli, path: &Path, script: Script) -> ExitCode {
             return ExitCode::FAILURE;
         }
     };
-    let mut typeahead: Vec<u8> = Vec::new();
+    let mut typeahead: Vec<u8> = startup_keys;
     // Whether the session's exit hooks have run (when it ended by itself).
     let mut hooks_done = false;
 
@@ -530,7 +630,11 @@ pub fn run(cli: &Cli, path: &Path, script: Script) -> ExitCode {
                     match relay::run_step(&mut term, &mut session, Some(&winch), index + 1, &text) {
                         Ok(StepEnd::Done {
                             typeahead: keys, ..
-                        }) => typeahead = keys,
+                        }) => {
+                            // Keys still pending from before the step come
+                            // first, then those it left unread.
+                            typeahead.extend(keys);
+                        }
                         Ok(StepEnd::Exited(status)) => {
                             let hooks = session.hooks().to_vec();
                             let cwd = session

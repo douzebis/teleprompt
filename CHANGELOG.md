@@ -49,5 +49,10 @@ SPDX-License-Identifier: MIT
 - A command taller than the terminal can be edited where it shows: the
   cursor never goes into its lines scrolled off the top (a dimmed note
   says so).
+- The splash: a text file, ANSI art, an image (PNG, JPEG, GIF, SVG) or a
+  command, shown on a cleared screen before the first prompt, then a
+  reminder of F1. Images use the best the terminal offers (kitty, iTerm2,
+  sixel, Unicode half-blocks), found by asking the terminal once at
+  start. `teleprompt --doctor` reports what was found and why.
 - Releases: from a tag, uploaded to crates.io after the nixpkgs recipe
   builds and the maintainer approves (`docs/releasing.md`).

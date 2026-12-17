@@ -132,6 +132,20 @@ impl Terminal {
         Ok(n as usize)
     }
 
+    /// Writes bytes to the terminal, as they are.
+    pub fn write_out(&self, data: &[u8]) -> io::Result<()> {
+        self.write(data)
+    }
+
+    /// Reads what the terminal sent within `timeout`; `None` if nothing.
+    pub fn read_within(&self, buf: &mut [u8], timeout: Duration) -> io::Result<Option<usize>> {
+        let ready = poll(&[Some(self.input_fd())], timeout)?;
+        if !ready[0] {
+            return Ok(None);
+        }
+        self.read(buf).map(Some)
+    }
+
     fn input_fd(&self) -> BorrowedFd<'_> {
         // SAFETY: the caller keeps the descriptor open.
         unsafe { BorrowedFd::borrow_raw(self.input) }

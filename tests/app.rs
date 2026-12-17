@@ -21,6 +21,9 @@ const COLS: u16 = 80;
 thread_local! {
     /// The size of the next terminal this test launches.
     static SIZE: std::cell::Cell<(u16, u16)> = const { std::cell::Cell::new((ROWS, COLS)) };
+    /// What the next terminal answers to S9's questions, if anything (a
+    /// real terminal answers at least DA1; vt100 answers nothing).
+    static ANSWER: std::cell::Cell<Option<&'static [u8]>> = const { std::cell::Cell::new(None) };
 }
 
 /// teleprompt running in a terminal, as a presenter sees it.
@@ -156,6 +159,8 @@ impl Screen {
             0,
         )));
         let (fd, sink) = (master.clone(), parser.clone());
+        let answer = ANSWER.get();
+        let mut seen = Vec::new();
         let stop = Arc::new(std::sync::atomic::AtomicBool::new(false));
         let stopping = stop.clone();
         let reader = std::thread::spawn(move || {
@@ -177,6 +182,18 @@ impl Screen {
                     break;
                 }
                 sink.lock().unwrap().process(&buf[..n as usize]);
+                // Answer DA1 as the terminal played would.
+                if let Some(answer) = answer {
+                    seen.extend_from_slice(&buf[..n as usize]);
+                    if let Some(at) = seen.windows(3).position(|w| w == b"\x1b[c") {
+                        // SAFETY: writes from a valid buffer to a valid
+                        // descriptor.
+                        unsafe {
+                            libc::write(fd.as_raw_fd(), answer.as_ptr().cast(), answer.len())
+                        };
+                        seen.drain(..at + 3);
+                    }
+                }
             }
         });
         Screen {
@@ -774,4 +791,93 @@ fn the_fence_holds_on_24_rows() {
 #[test]
 fn the_fence_holds_on_15_rows() {
     the_fence_holds("fence-15", 15, 40, "echo 16");
+}
+
+#[test]
+fn a_splash_and_the_reminder_come_first() {
+    let dir = std::env::temp_dir().join(format!("teleprompt-app-splash-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("deck.splash"), "MY TALK TITLE\n").unwrap();
+    let argv = [
+        env!("CARGO_BIN_EXE_teleprompt").to_string(),
+        "deck.sh".into(),
+    ];
+    let s = Screen::spawn_in(dir, "echo one\n", &argv);
+    s.wait_row("MY TALK TITLE");
+    s.wait_row("F1 or Ctrl-X h: the keys");
+    s.wait_cursor_row("[deck:~ (1/1)]$ echo one");
+}
+
+#[test]
+fn a_splash_command_runs_in_the_session() {
+    let s = Screen::launch(
+        "splash-cmd",
+        "echo one\n",
+        &["--splash-cmd", "echo TITLE-$TELEPROMPT_COUNT"],
+    );
+    s.wait_row("TITLE-1");
+    s.wait_cursor_row("[deck:~ (1/1)]$ echo one");
+}
+
+#[test]
+fn no_splash_means_no_reminder_either() {
+    let s = Screen::launch("no-splash", "echo one\n", &["--no-splash"]);
+    s.wait_cursor_row("[deck:~ (1/1)]$ echo one");
+    assert!(!s.text().contains("F1 or Ctrl-X h"), "{}", s.text());
+}
+
+#[test]
+fn a_splash_that_cant_be_shown_is_a_warning() {
+    let dir = std::env::temp_dir().join(format!("teleprompt-app-badsplash-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("deck.splash.png"), "not a png").unwrap();
+    let argv = [
+        env!("CARGO_BIN_EXE_teleprompt").to_string(),
+        "deck.sh".into(),
+    ];
+    let s = Screen::spawn_in(dir, "echo one\n", &argv);
+    s.wait_text("the splash deck.splash.png can't be shown");
+    s.wait_cursor_row("[deck:~ (1/1)]$ echo one");
+}
+
+/// `--doctor` in a terminal answering as `answer`; its report.
+fn doctor(name: &str, answer: Option<&'static [u8]>) -> Screen {
+    ANSWER.set(answer);
+    let argv = [
+        env!("CARGO_BIN_EXE_teleprompt").to_string(),
+        "--doctor".into(),
+    ];
+    let s = Screen::spawn(name, "", &argv);
+    ANSWER.set(None);
+    s
+}
+
+#[test]
+fn the_probe_finds_kitty() {
+    let s = doctor(
+        "probe-kitty",
+        Some(b"\x1b_Gi=31;OK\x1b\\\x1b[6;20;10t\x1b[?62;22c"),
+    );
+    s.wait_text("images: Kitty, kitty's graphics query answered");
+    s.wait_text("cell: 10x20 pixels");
+}
+
+#[test]
+fn the_probe_finds_sixel() {
+    let s = doctor("probe-sixel", Some(b"\x1b[?62;4;22c"));
+    s.wait_text("images: Sixel, the device attributes list sixel");
+}
+
+#[test]
+fn the_probe_falls_back_to_half_blocks() {
+    let s = doctor("probe-blocks", Some(b"\x1b[?62;22c"));
+    s.wait_text("images: Blocks, no image protocol: half-blocks");
+}
+
+#[test]
+fn a_terminal_that_answers_nothing_gets_no_images() {
+    let s = doctor("probe-silent", None);
+    s.wait_text("images: None, the terminal answered nothing");
 }

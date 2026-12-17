@@ -584,12 +584,13 @@ is not used, because macOS terminals don't send it by default.
 ### S8. The splash
 
 Shown once, after the screen is cleared and before the first prompt; then
-a one-line reminder of F1 (dimmed, suppressed with `--no-splash`).
+a one-line reminder of F1, dimmed. Without a splash, the screen isn't
+cleared, and the reminder is still printed. `--no-splash` suppresses both.
 
 - **The source:** `--splash FILE` or `--splash-cmd COMMAND`, else the
   first sibling found among `STEM.splash`, `STEM.splash.txt`,
   `STEM.splash.ans`, `STEM.splash.png`, `STEM.splash.jpg`,
-  `STEM.splash.gif`, `STEM.splash.svg`; else none.
+  `STEM.splash.gif`, `STEM.splash.svg`, in that order; else none.
 - **By kind:**
   - **text** (`.splash`, `.txt`): printed as is;
   - **ANSI art** (`.ans`): printed as is, its escapes kept; stripped of
@@ -618,7 +619,7 @@ no. Nothing is decided by a short timeout.
 |---|---|---|
 | a terminal at all | stdin and stdout are TTYs | everything; without one, exit 1 with a message (but `--check`, `--rehearse`, `--doctor`, `--help`) |
 | colors | not `NO_COLOR`, not `TERM=dumb` | the prompt, the redraw, `[exit N]`, `.ans` |
-| truecolor | `COLORTERM=truecolor` or `24bit` | the prompt's colors, else the 16-color palette |
+| truecolor | `COLORTERM=truecolor` or `24bit` | half-block images, else the 256-color palette (the prompt and the syntax keep the 16 standard colors, D11) |
 | kitty graphics | the protocol's query answered before DA1 | images, sharpest |
 | iTerm2 images | `TERM_PROGRAM` is iTerm.app or WezTerm | images |
 | sixel | DA1's answer lists sixel (4) | images |

@@ -256,37 +256,20 @@ pub struct Siblings {
     pub splash: Option<PathBuf>,
 }
 
-/// The script's siblings that exist. Among several `STEM.splash.EXT`, the
-/// first by name, after a plain `STEM.splash`, so the choice is stable.
+/// The script's siblings that exist: the splash the first of S8's list,
+/// `STEM.splash`, then `.txt`, `.ans`, `.png`, `.jpg`, `.gif`, `.svg`.
 pub fn siblings(script: &Path) -> Siblings {
-    let dir = match script.parent() {
-        Some(d) if !d.as_os_str().is_empty() => d.to_path_buf(),
-        _ => PathBuf::from("."),
-    };
+    // A script named without a directory: its siblings are too.
+    let dir = script.parent().unwrap_or(Path::new("")).to_path_buf();
     let Some(stem) = script.file_stem().and_then(|s| s.to_str()) else {
         return Siblings::default();
     };
     let init = dir.join(format!("{stem}.init"));
-    let plain = dir.join(format!("{stem}.splash"));
-    let splash = if plain.is_file() {
-        Some(plain)
-    } else {
-        let prefix = format!("{stem}.splash.");
-        let mut found: Vec<PathBuf> = std::fs::read_dir(&dir)
-            .into_iter()
-            .flatten()
-            .flatten()
-            .filter(|e| {
-                e.file_name()
-                    .to_str()
-                    .is_some_and(|n| n.starts_with(&prefix) && n.len() > prefix.len())
-            })
-            .map(|e| e.path())
-            .filter(|p| p.is_file())
-            .collect();
-        found.sort();
-        found.into_iter().next()
-    };
+    // S8's order.
+    let splash = ["", ".txt", ".ans", ".png", ".jpg", ".gif", ".svg"]
+        .iter()
+        .map(|ext| dir.join(format!("{stem}.splash{ext}")))
+        .find(|p| p.is_file());
     Siblings {
         init: init.is_file().then_some(init),
         splash,
@@ -496,7 +479,13 @@ mod tests {
         std::fs::write(dir.join("other.init"), "").unwrap();
         let found = siblings(&script);
         assert_eq!(found.init, Some(dir.join("talk.init")));
-        assert_eq!(found.splash, Some(dir.join("talk.splash.png")));
+        assert_eq!(found.splash, Some(dir.join("talk.splash.txt")));
+        std::fs::remove_file(dir.join("talk.splash.txt")).unwrap();
+        assert_eq!(siblings(&script).splash, Some(dir.join("talk.splash.png")));
+        // Other extensions aren't splashes.
+        std::fs::remove_file(dir.join("talk.splash.png")).unwrap();
+        std::fs::write(dir.join("talk.splash.bmp"), "").unwrap();
+        assert_eq!(siblings(&script).splash, None);
         std::fs::write(dir.join("talk.splash"), "").unwrap();
         assert_eq!(siblings(&script).splash, Some(dir.join("talk.splash")));
         std::fs::remove_dir_all(&dir).unwrap();

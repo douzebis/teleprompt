@@ -32,7 +32,12 @@ clap          = { version = "4.6.10", features = ["derive", "env"] }
 # clap_complete exempts from semver (spec 0001 S1).
 clap_complete = { version = "=4.6.12", features = ["unstable-dynamic"] }
 clap_mangen   = "0.3.4"
+# Images for the splash and --doctor (spec 0001 D3): PNG, JPEG and GIF
+# only; sixel encoding in pure Rust; SVG behind the `svg` feature.
+icy_sixel     = "0.7.0"
+image         = { version = "0.25.9", default-features = false, features = ["gif", "jpeg", "png"] }
 libc          = "0.2.191"
+resvg         = { version = "0.50.0", optional = true }
 # Pinned: commands are swapped into the editor through its history
 # navigation, which an upgrade could change; upgrades are deliberate, with
 # the display tests passing (spec 0001 D2). buffer-redux: keys typed past
@@ -42,6 +47,11 @@ libc          = "0.2.191"
 unicode-segmentation = "1.14.0"
 unicode-width = "0.2.3"
 rustyline     = { version = "=19.0.0", default-features = false, features = ["buffer-redux", "custom-bindings", "with-dirs"] }
+
+[features]
+default = ["svg"]
+# SVG splashes, rendered by resvg (spec 0001 D3); a packager may turn it off.
+svg = ["dep:resvg"]
 
 [dev-dependencies]
 # Reads a terminal's screen back, for the display tests (spec 0001 S12).

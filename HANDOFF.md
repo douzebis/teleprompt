@@ -121,7 +121,7 @@ On `main`, committed at the maintainer's word, pushed to
    and the program (`src/editor.rs`, `src/app.rs`, `src/save.rs`;
    `tests/app.rs`: the binary in a pseudo-terminal, its screen read back
    by `vt100`). teleprompt presents a deck end to end, in syntax
-   colors (D11, `lexer::kinds`). Not yet: the splash (S8); terminals and `--doctor` (S9); `--check` and
+   colors (D11, `lexer::kinds`). Not yet: `--check` and
    `--rehearse` (S10); S11's edge cases; the README and the demo
    (S13). Left for them: S2's comment coloring (S6), its `\ `
    warning (S10); S4's init file and exit hooks run at quit (S7),

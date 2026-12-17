@@ -5,13 +5,13 @@
 //! teleprompt: a scripted demo shell (docs/specs/0001-teleprompt.md).
 //!
 //! The command line (S1), the script loaded (S2), then presented (S3 to
-//! S7, `app`). Checking, rehearsing and `--doctor` are not implemented
-//! yet.
+//! S7, `app`); `--doctor` (S9). Checking and rehearsing are not
+//! implemented yet.
 
 use std::path::Path;
 use std::process::ExitCode;
 
-use teleprompt::{app, cli, rescue, script};
+use teleprompt::{app, cli, doctor, rescue, script};
 
 fn main() -> ExitCode {
     cli::complete_if_requested();
@@ -30,8 +30,7 @@ fn main() -> ExitCode {
         return ExitCode::SUCCESS;
     }
     let Some(path) = cli.script.clone() else {
-        eprintln!("teleprompt: --doctor is not implemented yet (docs/specs/0001-teleprompt.md S9)");
-        return ExitCode::FAILURE;
+        return doctor::run(&cli);
     };
     // S2: a script that can't be loaded stops teleprompt before anything
     // runs, with its line.
