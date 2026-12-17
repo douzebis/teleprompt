@@ -54,7 +54,8 @@ The comment line shows too: Enter moves past it without running
 anything, a natural place to pause and talk.
 
 To learn the keys hands-on: `teleprompt --tutorial`. Its hints follow
-what you do (inside tmux, in a pane beside it).
+what you do, in a pane beside it (with tmux installed; otherwise above
+the prompt).
 
 ## The keys
 

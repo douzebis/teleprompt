@@ -125,7 +125,7 @@ fn display_cwd(pwd: &Path) -> String {
 }
 
 /// A shell word holding `text` exactly.
-fn shell_quote(text: &str) -> String {
+pub fn shell_quote(text: &str) -> String {
     format!("'{}'", text.replace('\'', r"'\''"))
 }
 
@@ -401,6 +401,44 @@ pub fn run(cli: &Cli, path: &Path, script: Script) -> ExitCode {
             return ExitCode::FAILURE;
         }
     };
+    // Spec 0003: the beats read, and their pane opened, before anything is
+    // drawn: the pane narrows this one, and what was drawn would be drawn
+    // again.
+    let mut beats_pane: Option<BeatsPane> = None;
+    let mut pane_error: Option<String> = None;
+    let beats = match &cli.beats {
+        None => None,
+        Some(path) => {
+            let loaded = std::fs::read_to_string(path)
+                .map_err(|e| e.to_string())
+                .and_then(|text| crate::beats::parse(&text));
+            let beats = match loaded {
+                Ok(b) => b,
+                Err(e) => {
+                    eprintln!("teleprompt: {}: {e}", path.display());
+                    return ExitCode::FAILURE;
+                }
+            };
+            let show = match (&cli.beats_out, cli.beats_pane) {
+                (Some(out), _) => editor::BeatsShow::File(out.clone()),
+                (None, crate::cli::BeatsPane::Auto) if std::env::var_os("TMUX").is_some() => {
+                    match BeatsPane::open() {
+                        Ok(pane) => {
+                            let file = pane.file.clone();
+                            beats_pane = Some(pane);
+                            editor::BeatsShow::File(file)
+                        }
+                        Err(e) => {
+                            pane_error = Some(e.to_string());
+                            editor::BeatsShow::Messages
+                        }
+                    }
+                }
+                _ => editor::BeatsShow::Messages,
+            };
+            Some((beats, show))
+        }
+    };
     let siblings = script::siblings(path);
     let init = if cli.no_init {
         None
@@ -504,39 +542,13 @@ pub fn run(cli: &Cli, path: &Path, script: Script) -> ExitCode {
     // Whether the session's exit hooks have run (when it ended by itself).
     let mut hooks_done = false;
 
-    // Spec 0003: the beats, where they are shown.
-    let mut beats_pane: Option<BeatsPane> = None;
-    if let Some(path) = &cli.beats {
-        let loaded = std::fs::read_to_string(path)
-            .map_err(|e| e.to_string())
-            .and_then(|text| crate::beats::parse(&text));
-        let beats = match loaded {
-            Ok(b) => b,
-            Err(e) => {
-                eprintln!("teleprompt: {}: {e}", path.display());
-                let _ = session.end(END_GRACE);
-                return ExitCode::FAILURE;
-            }
-        };
-        let show = match (&cli.beats_out, cli.beats_pane) {
-            (Some(out), _) => editor::BeatsShow::File(out.clone()),
-            (None, crate::cli::BeatsPane::Auto) if std::env::var_os("TMUX").is_some() => {
-                match BeatsPane::open() {
-                    Ok(pane) => {
-                        let file = pane.file.clone();
-                        beats_pane = Some(pane);
-                        editor::BeatsShow::File(file)
-                    }
-                    Err(e) => {
-                        note(&format!(
-                            "can't open the beats pane ({e}): beats above the prompt"
-                        ));
-                        editor::BeatsShow::Messages
-                    }
-                }
-            }
-            _ => editor::BeatsShow::Messages,
-        };
+    // Spec 0003: the beats, shown as set up at start.
+    if let Some((beats, show)) = beats {
+        if let Some(e) = pane_error {
+            note(&format!(
+                "can't open the beats pane ({e}): beats above the prompt"
+            ));
+        }
         editor.set_beats(
             crate::beats::Tracker::new(beats),
             show,
@@ -836,6 +848,7 @@ impl BeatsPane {
             shell_quote(&me.to_string_lossy()),
             shell_quote(&file.to_string_lossy())
         );
+        let before = pane_width();
         let out = std::process::Command::new("tmux")
             .args([
                 "split-window",
@@ -853,6 +866,13 @@ impl BeatsPane {
             return Err(std::io::Error::other(
                 String::from_utf8_lossy(&out.stderr).trim().to_string(),
             ));
+        }
+        // tmux narrows this pane a moment after it answers: wait for it
+        // (a second at most), or the first screen is drawn at the old
+        // width, and drawn again.
+        let deadline = std::time::Instant::now() + Duration::from_secs(1);
+        while pane_width() == before && std::time::Instant::now() < deadline {
+            std::thread::sleep(Duration::from_millis(10));
         }
         Ok(BeatsPane {
             file,
@@ -898,8 +918,15 @@ pub fn show_beats(file: &Path) -> ExitCode {
             out.push_str(&format!(
                 "\x1b[1;36m {title}\x1b[0m\x1b[2m  {step}\x1b[0m\r\n\r\n"
             ));
-            for line in lines {
-                for piece in wrap(line, size - 2) {
+            // Paragraphs reflowed to the pane's width; the file's line
+            // breaks within one are the author's editor's, not meant.
+            let text = lines.collect::<Vec<_>>().join("\n");
+            for (i, paragraph) in text.split("\n\n").enumerate() {
+                if i > 0 {
+                    out.push_str("\r\n");
+                }
+                let joined = paragraph.split_whitespace().collect::<Vec<_>>().join(" ");
+                for piece in wrap(&joined, size - 2) {
                     out.push_str(&format!(" {piece}\r\n"));
                 }
             }
@@ -914,7 +941,7 @@ pub fn show_beats(file: &Path) -> ExitCode {
     ExitCode::SUCCESS
 }
 
-/// The pane's width in columns (at least 20).
+/// The terminal's width in columns, on standard output (at least 20).
 fn pane_width() -> usize {
     // SAFETY: TIOCGWINSZ fills in a zeroed struct from standard output.
     unsafe {

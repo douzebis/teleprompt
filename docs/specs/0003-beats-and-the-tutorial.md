@@ -98,7 +98,7 @@ edit is undone, a search jumps).
     (`tmux split-window`, 40 columns, the focus kept on teleprompt),
     showing the title and the current beat, redrawn when it changes,
     closed when teleprompt quits. The pane runs teleprompt itself in a
-    mode not listed in `--help` (`--beats-pane PATH`), reading the beat
+    mode not listed in `--help` (`--show-beats FILE`), reading the beat
     from a file teleprompt rewrites;
   - **elsewhere:** each beat, when it becomes current, is printed above
     the prompt as a message (0001 S6), not dimmed: it is the point of the
@@ -106,14 +106,21 @@ edit is undone, a search jumps).
   - `--beats-pane never` keeps the messages inside tmux too;
   - `--beats-out FILE` (not listed in `--help`): the current beat kept
     in FILE only, for a stage that draws its own pane (S8). The pane
-    mode is `--show-beats FILE`, ending when FILE goes, or when the
-    teleprompt that opened it does.
+    mode ends when FILE goes, or when the teleprompt that opened it
+    does.
 - **S6. `teleprompt --tutorial`:** its deck (`tutorial.sh`, with
   `tutorial.init`) and its beats (`tutorial.beats`) are built into the
   binary; they are written to a new temporary directory, and teleprompt
   runs them there as `teleprompt --beats tutorial.beats tutorial.sh`, so
   that the learner's edits and Ctrl-S never touch anything else. The
-  directory is removed at quit. The README names it in "Your first deck".
+  directory is the session's `HOME`, so the prompt reads `~` (short,
+  the same on every machine, and `cd` alone stays in the tutorial). It
+  is removed at quit. Outside tmux, with tmux installed and
+  `--beats-pane` not `never`, teleprompt runs the same command line in a
+  tmux session of its own (status bar off), for the pane of S5; it ends
+  with the tutorial. Without tmux, the beats print above the prompt.
+  A presenter's own deck never starts tmux: a talk runs in the terminal
+  the presenter chose. The README names it in "Your first deck".
   The files are `tutorial/` in the repository, built in with
   `include_str!`.
 - **S7. The tutorial's beats,** about 15, each one key or idea, in this
@@ -184,5 +191,8 @@ Implemented 2026-12-17.
   pane closed; the pane mode drawing a file until it goes; `--check`
   refusing a beat naming a command past the deck. The GIF regenerated,
   its frames checked: the hints follow the session.
+- **Amended the same day,** after a first try: `--tutorial` outside
+  tmux opened no pane, and its prompt showed a long temporary path; it
+  now starts its own tmux session, and its directory is its home.
 - **Not covered:** a real tmux in the tests (a recording fake stands in);
   checked by hand.

@@ -925,10 +925,15 @@ fn the_tutorial_beats_follow_the_session() {
     let argv = [
         env!("CARGO_BIN_EXE_teleprompt").to_string(),
         "--tutorial".into(),
+        // The beats above the prompt: no tmux session of its own.
+        "--beats-pane".into(),
+        "never".into(),
     ];
     let mut s = Screen::spawn("tutorial", "", &argv);
     let pid = s.child.id();
     s.wait_text("Press Enter to run it.");
+    // Its directory is the session's home.
+    s.wait_text("[tutorial:~ (1/7)]$");
     s.keys(ENTER);
     s.wait_text("It ran, for real");
     s.keys(ENTER);

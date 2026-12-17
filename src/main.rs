@@ -127,6 +127,13 @@ const TUTORIAL: &[(&str, &str)] = &[
 /// directory, presented there with their beats; the directory removed
 /// at quit.
 fn tutorial(cli: &cli::Cli) -> ExitCode {
+    // Outside tmux, with tmux installed: the tutorial in a tmux session of
+    // its own, for its pane (spec 0003 S6).
+    if cli.beats_pane == cli::BeatsPane::Auto && std::env::var_os("TMUX").is_none() {
+        if let Some(code) = tutorial_in_tmux() {
+            return code;
+        }
+    }
     let dir = std::env::temp_dir().join(format!("teleprompt-tutorial-{}", std::process::id()));
     let written = std::fs::create_dir(&dir).and_then(|()| {
         TUTORIAL
@@ -140,6 +147,9 @@ fn tutorial(cli: &cli::Cli) -> ExitCode {
         );
         return ExitCode::FAILURE;
     }
+    // The directory is the session's home, so the prompt reads `~`
+    // (spec 0003 S6). Set before any thread starts.
+    std::env::set_var("HOME", &dir);
     let path = dir.join("tutorial.sh");
     let script = script::parse(TUTORIAL[0].1.as_bytes()).expect("the tutorial's deck loads");
     let mut cli = cli.clone();
@@ -153,4 +163,30 @@ fn tutorial(cli: &cli::Cli) -> ExitCode {
     let code = app::run(&cli, &path, script);
     let _ = std::fs::remove_dir_all(&dir);
     code
+}
+
+/// Runs this same command line in a new tmux session, its status bar off;
+/// `None` if tmux isn't installed or couldn't start (then the tutorial
+/// runs here, its beats above the prompt).
+fn tutorial_in_tmux() -> Option<ExitCode> {
+    let me = std::env::current_exe().ok()?;
+    let command = std::iter::once(me.to_string_lossy().into_owned())
+        .chain(std::env::args().skip(1))
+        .map(|a| app::shell_quote(&a))
+        .collect::<Vec<_>>()
+        .join(" ");
+    let status = std::process::Command::new("tmux")
+        .args([
+            "-u",
+            "new-session",
+            &command,
+            ";",
+            "set-option",
+            "status",
+            "off",
+        ])
+        .status()
+        .ok()?;
+    // The tutorial's own end is tmux's success; a failure is tmux's.
+    status.success().then_some(ExitCode::SUCCESS)
 }

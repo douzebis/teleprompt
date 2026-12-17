@@ -1,3 +1,4 @@
 # teleprompt's tutorial (spec 0003 S6): it runs in its own temporary
-# directory, which teleprompt removes when you quit.
+# directory, which teleprompt removes when you quit; it is the session's
+# home, so the prompt reads ~.
 cd "$(dirname "$TELEPROMPT_SCRIPT")"
