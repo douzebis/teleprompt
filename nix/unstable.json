@@ -1,5 +1,5 @@
 {
-  "comment": "nixos-unstable @ 2026-12-16, for the staged nixpkgs recipe (spec 0002 S5); moved by scripts/update-unstable-pin",
+  "comment": "nixos-unstable @ 2026-12-17, for the staged nixpkgs recipe (spec 0002 S5); moved by scripts/update-unstable-pin",
   "rev": "0e38b80e89954d74990f056730ca713b6d95cdd6",
   "sha256": "0hqmlcgdyjh076lmgnxg8xjwsbxvx8bck9h96sr5biz5kgmdpzpn"
 }
