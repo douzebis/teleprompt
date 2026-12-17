@@ -8,11 +8,13 @@ SPDX-License-Identifier: MIT
 
 ## Unreleased
 
+## 0.1.0 — 2026-12-17
+
 - The repository: layout, license, Nix build, CI, the staged nixpkgs
   recipe, and the specification (`docs/specs/0001-teleprompt.md`).
 - The command line: the options, `--help`, `--version`, shell completion
   (`TELEPROMPT_COMPLETE=bash|zsh|fish`) and the man page
-  (`TELEPROMPT_GEN_MAN=DIR`). Presenting a script isn't implemented yet.
+  (`TELEPROMPT_GEN_MAN=DIR`).
 - The script is loaded: one command per line, lines continued by `\` as
   Bash continues them, `#{` … `#}` blocks; a broken file is reported with
   its line, and nothing runs.

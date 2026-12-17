@@ -4,7 +4,7 @@
 
 [package]
 name         = "teleprompt"
-version      = "0.1.0-dev"
+version      = "0.1.0"
 edition      = "2021"
 rust-version = "1.85"
 description  = "A scripted demo shell for live terminal demos: step through your commands, edit them on the fly, run them for real"
