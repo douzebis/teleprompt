@@ -1,0 +1,24 @@
+# The README's demo (spec 0001 S13): a web server's access log, the same
+# on every run (a fixed pseudo-random sequence), in ~/incident. One
+# client, 203.0.113.9, hammers /login and mostly fails (401).
+mkdir -p ~/incident
+if [ ! -f ~/incident/access.log ]; then
+    ips=(198.51.100.7 192.0.2.44 198.51.100.23 192.0.2.8)
+    paths=(/ /products /api/cart /static/app.js /about)
+    seed=42
+    for ((i = 0; i < 1200; i++)); do
+        seed=$(((seed * 1103515245 + 12345) % 2147483648))
+        r=$((seed % 100))
+        minute=$((i / 60)) second=$((i % 60))
+        if ((r < 45)); then
+            ip=203.0.113.9 request="POST /login" status=401 size=31
+            ((seed / 100 % 25 == 0)) && status=200 size=512
+        else
+            ip=${ips[seed / 100 % 4]} request="GET ${paths[seed / 1000 % 5]}" status=200
+            size=$((900 + seed / 7 % 4000))
+        fi
+        printf '%s - - [17/Dec/2026:21:%02d:%02d +0000] "%s HTTP/1.1" %s %s\n' \
+            "$ip" "$minute" "$second" "$request" "$status" "$size"
+    done >~/incident/access.log
+fi
+cd ~

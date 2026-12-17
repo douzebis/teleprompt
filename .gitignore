@@ -1,3 +1,4 @@
 /target
 /result*
 /stash
+.ruff_cache/

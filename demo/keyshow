@@ -1,0 +1,80 @@
+#!/usr/bin/env python3
+"""Draws the README demo's right pane (spec 0001 S13): the current hint at
+the top, the keys pressed at the bottom, read from keycast's FIFO.
+
+    keyshow FIFO
+
+Keys stay a moment ("stickiness"): bright for 1.5 seconds, then dim for
+one more, then gone. Typed characters make one caption, a word or a
+command; a key pressed again at once shows a count (→ ×13).
+"""
+
+import os
+import select
+import sys
+import textwrap
+import time
+
+BRIGHT = 1.5
+DIM = 1.0
+# Keys pressed within this interval join the same caption.
+JOIN = 0.8
+
+
+def main():
+    fd = os.open(sys.argv[1], os.O_RDONLY)
+    hint = ""
+    # Captions: [kind, text, count, last time].
+    captions = []
+    pending = b""
+    sys.stdout.write("\x1b[?25l")
+    while True:
+        ready, _, _ = select.select([fd], [], [], 0.1)
+        if ready:
+            data = os.read(fd, 4096)
+            if not data:
+                break
+            pending += data
+            *lines, pending = pending.split(b"\n")
+            now = time.monotonic()
+            for line in lines:
+                kind, _, text = line.decode("utf-8", "replace").partition("\t")
+                text = text.replace("\\n", "\n")
+                last = captions[-1] if captions else None
+                recent = last is not None and now - last[3] < JOIN
+                if kind == "H":
+                    hint = text
+                elif kind == "T" and recent and last[0] == "T":
+                    last[1] += text
+                    last[3] = now
+                elif kind == "K" and recent and last[0] == "K" and last[1] == text:
+                    last[2] += 1
+                    last[3] = now
+                else:
+                    captions.append([kind, text, 1, now])
+        draw(hint, captions)
+
+
+def draw(hint, captions):
+    columns, rows = os.get_terminal_size()
+    now = time.monotonic()
+    captions[:] = [c for c in captions if now - c[3] < BRIGHT + DIM]
+    out = ["\x1b[H\x1b[2J", "\x1b[1;36m teleprompt\x1b[0m\r\n\r\n"]
+    for paragraph in hint.split("\n"):
+        for line in textwrap.wrap(paragraph, columns - 2) or [""]:
+            out.append(f" {line}\r\n")
+    shown = captions[-(rows // 2) :]
+    out.append(f"\x1b[{rows - len(shown) - 1};1H\x1b[2m keys\x1b[0m\r\n")
+    for kind, text, count, at in shown:
+        label = f'"{text}"' if kind == "T" else text
+        if count > 1:
+            label += f" ×{count}"
+        label = label[: columns - 4]
+        style = "\x1b[7m" if now - at < BRIGHT else "\x1b[2m"
+        out.append(f" {style} {label} \x1b[0m\r\n")
+    sys.stdout.write("".join(out))
+    sys.stdout.flush()
+
+
+if __name__ == "__main__":
+    main()

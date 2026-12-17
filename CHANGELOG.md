@@ -62,5 +62,8 @@ SPDX-License-Identifier: MIT
   seconds, and sums up; both work without a terminal, in CI.
 - An empty deck, `--start` past the end, and a script that can't be
   written (Ctrl-S then offers a copy) are handled.
+- The README, with an animated demo ("Who's hammering our server?")
+  made reproducibly by `nix-build -A readme-gif`: teleprompt in one pane,
+  the story's hints and the keys pressed in the other.
 - Releases: from a tag, uploaded to crates.io after the nixpkgs recipe
   builds and the maintainer approves (`docs/releasing.md`).

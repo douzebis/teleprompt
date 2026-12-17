@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# The README demo's stage (spec 0001 S13): tmux with teleprompt, its keys
+# relayed by keycast, on the left, and keyshow's hints and keys on the
+# right. Run from the repository root; TELEPROMPT names the binary.
+set -euo pipefail
+demo=$(cd "$(dirname "$0")" && pwd)
+teleprompt=${TELEPROMPT:-teleprompt}
+fifo=$(mktemp -u)
+mkfifo "$fifo"
+cd "$demo"
+exec tmux -u -f "$demo/tmux.conf" new-session -x 120 -y 32 \
+    "$demo/keycast $fifo $demo/readme.hints -- $teleprompt --color always readme.sh" \; \
+    split-window -h -l 38 "$demo/keyshow $fifo" \; \
+    select-pane -L

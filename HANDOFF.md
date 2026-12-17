@@ -121,13 +121,11 @@ On `main`, committed at the maintainer's word, pushed to
    and the program (`src/editor.rs`, `src/app.rs`, `src/save.rs`;
    `tests/app.rs`: the binary in a pseudo-terminal, its screen read back
    by `vt100`). teleprompt presents a deck end to end, in syntax
-   colors (D11, `lexer::kinds`). Not yet: the README and the demo
-   (S13). Left for them: S2's comment coloring (S6), its `\ `
-   warning (S10); S4's init file and exit hooks run at quit (S7),
-   `--doctor` (S9).
-6. **The README and the demo** (S13): `demo/readme.tape` for VHS,
-   `nix-build -A readme-gif`, a still screenshot from kitty for the
-   image splash, a sample deck in `demo/`.
+   colors (D11, `lexer::kinds`). All of spec 0001 is implemented.
+6. ~~The README and the demo~~ (S13): done 2026-12-17; the GIF by
+   `nix-build -A readme-gif` (demo/: the deck, the two-pane stage, the
+   tape). Proposed next: a tutorial on the same stage (a deck and hints
+   teaching the keys).
 7. **Release 0.1.0:** the steps in `docs/releasing.md`; the nixpkgs
    PR (`teleprompt: init at 0.1.0`) with a PR description and a briefing
    for review, as the prototools PRs had (`../oss-prototools/nixpkgs/pr-*.md`

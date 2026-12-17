@@ -1,0 +1,128 @@
+#!/usr/bin/env python3
+"""Relays the keyboard to a program, naming each key on a FIFO (spec 0001
+S13: the README's demo).
+
+    keycast FIFO HINTS -- COMMAND [ARG...]
+
+COMMAND runs in a pseudo-terminal of its own; every byte goes through,
+both ways, unchanged, and the window size follows. Each key typed is
+named on FIFO as it passes ("K<TAB>label" or, for text, "T<TAB>char"),
+so that a caption shows exactly the keys the program got, when it got
+them. Ctrl-] is not relayed: it shows the next paragraph of HINTS
+("H<TAB>text"), so the tape that types the keys times the narration too.
+"""
+
+import fcntl
+import os
+import pty
+import select
+import signal
+import sys
+import termios
+import tty
+
+# The hint key: Ctrl-], which VHS can type and no deck uses.
+HINT = b"\x1d"
+
+# Sequences named as keys, longest first when matching.
+NAMES = {
+    b"\x1b[A": "↑ Up",
+    b"\x1b[B": "↓ Down",
+    b"\x1b[C": "→ Right",
+    b"\x1b[D": "← Left",
+    b"\x1b[H": "Home",
+    b"\x1b[F": "End",
+    b"\x1bOP": "F1",
+    b"\x1bOQ": "F2",
+    b"\x1bOR": "F3",
+    b"\r": "⏎ Enter",
+    b"\t": "⇥ Tab",
+    b"\x7f": "⌫ Backspace",
+    b"\x1b": "Esc",
+}
+
+
+def keys(data):
+    """The keys in a chunk of input: (kind, label) pairs."""
+    i = 0
+    while i < len(data):
+        for seq in sorted(NAMES, key=len, reverse=True):
+            if data.startswith(seq, i):
+                yield "K", NAMES[seq]
+                i += len(seq)
+                break
+        else:
+            b = data[i]
+            if b < 32:
+                yield "K", f"Ctrl-{chr(64 + b)}"
+                i += 1
+            else:
+                # A character, UTF-8 encoded over one to four bytes.
+                width = 1 if b < 0x80 else 2 if b < 0xE0 else 3 if b < 0xF0 else 4
+                yield "T", data[i : i + width].decode("utf-8", "replace")
+                i += width
+
+
+def main():
+    fifo_path, hints_path = sys.argv[1], sys.argv[2]
+    command = sys.argv[sys.argv.index("--") + 1 :]
+    with open(hints_path, encoding="utf-8") as f:
+        hints = [h.strip() for h in f.read().split("\n\n") if h.strip()]
+    with open(fifo_path, "w", encoding="utf-8", buffering=1) as fifo:
+        relay(fifo, hints, command)
+
+
+def relay(fifo, hints, command):
+    """Runs COMMAND, relaying the keys, naming them on FIFO."""
+
+    def emit(kind, text):
+        fifo.write(f"{kind}\t{text.replace(chr(10), chr(92) + 'n')}\n")
+
+    pid, master = pty.fork()
+    if pid == 0:
+        os.execvp(command[0], command)
+
+    def follow_size(*_):
+        size = fcntl.ioctl(sys.stdin.fileno(), termios.TIOCGWINSZ, b"\0" * 8)
+        fcntl.ioctl(master, termios.TIOCSWINSZ, size)
+
+    follow_size()
+    signal.signal(signal.SIGWINCH, follow_size)
+    saved = termios.tcgetattr(sys.stdin.fileno())
+    tty.setraw(sys.stdin.fileno())
+    next_hint = 0
+    try:
+        if hints:
+            emit("H", hints[0])
+            next_hint = 1
+        while True:
+            try:
+                ready, _, _ = select.select([sys.stdin.fileno(), master], [], [])
+            except InterruptedError:
+                continue
+            if master in ready:
+                try:
+                    data = os.read(master, 65536)
+                except OSError:
+                    break
+                if not data:
+                    break
+                os.write(sys.stdout.fileno(), data)
+            if sys.stdin.fileno() in ready:
+                data = os.read(sys.stdin.fileno(), 4096)
+                if HINT in data:
+                    data = data.replace(HINT, b"")
+                    if next_hint < len(hints):
+                        emit("H", hints[next_hint])
+                        next_hint += 1
+                for kind, label in keys(data):
+                    emit(kind, label)
+                if data:
+                    os.write(master, data)
+    finally:
+        termios.tcsetattr(sys.stdin.fileno(), termios.TCSADRAIN, saved)
+        os.waitpid(pid, 0)
+
+
+if __name__ == "__main__":
+    main()

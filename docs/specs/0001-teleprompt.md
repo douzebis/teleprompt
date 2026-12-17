@@ -6,7 +6,8 @@ SPDX-License-Identifier: MIT
 
 # 0001 — teleprompt: a scripted demo shell
 
-Status: draft
+Status: implemented
+Implemented in: 2026-12-17
 App: teleprompt
 Refs: the prototype, a Bash script of about 1,000 lines with a Python
         readline coprocess, read-only at
@@ -746,15 +747,27 @@ The README decides whether people try it. In this order:
 1. **The name and one sentence:** "A teleprompter for live terminal
    demos: your commands, typed in advance, run for real."
 2. **An animated GIF**, the first thing below the title: a short session
-   (about 20 seconds) showing a command appearing, Enter running it, a
-   `cd` carrying over, Up and an edit on the fly, a full-screen command,
-   the splash. Made reproducibly from `demo/readme.tape` with VHS
-   (charmbracelet/vhs, in nixpkgs), so that it is regenerated when the
-   program changes, not hand-recorded: by `nix-build -A readme-gif` if
-   VHS's headless browser runs in the Nix sandbox (tried first), else
-   by `demo/make-gif` in the development shell, the GIF committed. VHS's
-   terminal is xterm.js: no kitty graphics, so the GIF shows the
-   half-block splash; a still screenshot from kitty shows the sharp one.
+   (about 30 seconds, 120 by 32) telling a story, "Who's hammering our
+   server?", an incident investigation on a fixed access log: the
+   splash, a `cd` carrying over, a pipeline finding the top client, an
+   audience question answered off-script (the pre-typed line cleared,
+   another typed), the pipeline edited on the fly, `less` with a search.
+   **Two panes** (tmux): teleprompt on the left (80 columns); on the
+   right, hints narrating the beats and the keys pressed, each staying
+   about 1.5 seconds (typed text shown as words). A small helper,
+   `demo/keycast`, relays the keys to teleprompt unchanged and names
+   each on the right as it passes, so the captions are the keys
+   teleprompt received, when it received them; the hints advance on a
+   key no deck uses, swallowed by the helper, so the tape times them
+   too (Ctrl-], which VHS can type). Made reproducibly from
+   `demo/readme.tape` with VHS (charmbracelet/vhs, in nixpkgs), so that
+   it is regenerated when the program changes, not hand-recorded:
+   `nix-build -A readme-gif` (VHS's headless browser runs in the Nix
+   sandbox), the GIF committed as `demo/readme.gif` and linked by its
+   absolute URL (the crate leaves `demo/` out). Its splash is ANSI art,
+   a title pre-rendered with `figlet`: VHS's terminal (xterm.js) has no
+   image protocol, and half-blocks look coarse at GIF size. About 35
+   seconds, under 1 MB.
 3. **Install,** in three lines: `cargo install teleprompt`, `nix-shell -p
    teleprompt` (once in nixpkgs), a release binary later if asked. Bash
    5.1 or later (on macOS, from Homebrew or Nix).
@@ -772,7 +785,10 @@ The README decides whether people try it. In this order:
 8. **License, contributing.**
 
 `demo/` holds the README's deck (`readme.sh`, `readme.init`,
-`readme.splash.png`), usable as a template, and the VHS tape.
+`readme.splash.ans`), usable as a template; the stage (`stage`,
+`tmux.conf`, `keycast`, `keyshow`, `readme.hints`); the VHS tape; the
+GIF. The stage also works live, a person typing: a tutorial can use it,
+with a deck and hints of its own.
 
 ## Decisions
 
@@ -972,4 +988,30 @@ As S12's tests, plus, before the first release:
 
 ## Measured outcome
 
-Filled in at implementation.
+Implemented 2026-12-15 to 2026-12-17, on Linux x86-64 and arm64 and macOS
+(CI), against Bash 5.1.16, 5.2.15 and 5.3.15 (one test derivation runs
+every test against each).
+
+- **Tests:** about 90 unit tests; the lexer against Bash itself (1,780
+  generated lines); the session contract (S4, 21 cases); the relay
+  through a pseudo-terminal pair (S5, 13); the program in a
+  pseudo-terminal, its screen read back by `vt100` (41: keys, residue,
+  colors, the fence, signals, the splash, the probe); `--check` and
+  `--rehearse` as a CI job runs them (8).
+- **Found by the tests, and fixed by design, not by timing:**
+  - a SIGINT reaching Bash while it reads a step's line cuts the line,
+    and Bash runs the rest as a command line (S4): keys are held until
+    the step began, and Bash ignores SIGINT between steps;
+  - a stopped step's status is 146 on macOS, not 148 (S4);
+  - the line editor dropped keys typed past an Enter (S5): rustyline's
+    `buffer-redux`;
+  - keys pending before a step were dropped when it ended (S5).
+- **Known, from Bash** (S4 item 7): a Ctrl-C in the microseconds after a
+  fork can be lost, and since 5.3 leave Bash stuck owning the terminal;
+  the emergency stop recovers it (D10), and the tests use its code to do
+  so. A Ctrl-Z there leaves the job not current; S5's message names it
+  and gives `fg %N`. Both reported upstream as drafts, to be sent after
+  the release.
+- **Not covered by the tests:** images as a terminal draws them (the
+  tests check the bytes each protocol writes); rewrapping on resize
+  (S6); both are checked by hand in kitty and xterm.

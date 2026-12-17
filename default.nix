@@ -186,6 +186,38 @@ let
       ''
   );
 
+  # The README's animated demo (spec 0001 S13), made by VHS from
+  # demo/readme.tape: teleprompt in tmux, with keycast and keyshow.
+  readmeGif =
+    pkgs.runCommand "teleprompt-readme-gif"
+      {
+        nativeBuildInputs = [
+          pkgs.vhs
+          pkgs.tmux
+          pkgs.bashInteractive
+          pkgs.python3
+          pkgs.less
+          pkgs.coreutils
+          pkgs.ncurses
+          package
+        ];
+        FONTCONFIG_FILE = pkgs.makeFontsConf { fontDirectories = [ pkgs.jetbrains-mono ]; };
+        # UTF-8 for tmux and the keys' names (→, ×).
+        LANG = "C.UTF-8";
+      }
+      ''
+        cp -r ${./demo} demo
+        chmod -R u+w demo
+        # No /usr/bin/env in the sandbox.
+        patchShebangs demo
+        export HOME=$PWD/home
+        mkdir -p $HOME
+        export TELEPROMPT=${package}/bin/teleprompt
+        cd demo
+        vhs readme.tape
+        cp readme.gif $out
+      '';
+
   # What publish.yaml and the packaging check on main run in (spec 0002 S3).
   releaseShell = pkgs.mkShell {
     name = "teleprompt-release";
@@ -234,6 +266,7 @@ in
   bash-5_2 = bash52;
   bash-5_3 = bash53;
   release-shell = releaseShell;
+  readme-gif = readmeGif;
   nixpkgs-staging = nixpkgsStaging;
   nixpkgs-staging-unstable = nixpkgsStagingUnstable;
 
