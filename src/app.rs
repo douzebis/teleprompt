@@ -77,6 +77,18 @@ fn ask(
     answer
 }
 
+/// Erases the `rows` rows a read took, the cursor on the row below them
+/// (S6: no residue when a read ends without running its command).
+fn erase(term: &Terminal, rows: usize) {
+    use std::io::Write;
+    if term.dumb || rows == 0 {
+        return;
+    }
+    let mut out = std::io::stdout();
+    let _ = write!(out, "\x1b[{rows}A\r\x1b[J");
+    let _ = out.flush();
+}
+
 /// The working directory as the prompt shows it: `~` for the home.
 fn display_cwd(pwd: &Path) -> String {
     match std::env::var_os("HOME").map(PathBuf::from) {
@@ -413,8 +425,71 @@ pub fn run(cli: &Cli, path: &Path, script: Script) -> ExitCode {
                 }
             },
         };
+        // A read that didn't run its command leaves no trace (S6).
+        if !matches!(action, Action::Run(_)) {
+            let cols = term.size().map_or(80, |s| s.ws_col as usize);
+            erase(&term, editor.last_rows(cols));
+        }
         match action {
             Action::Moved => continue,
+            Action::Search | Action::Goto => {
+                let found = if action == Action::Search {
+                    editor.read_search()
+                } else {
+                    editor.read_goto()
+                };
+                let cols = term.size().map_or(80, |s| s.ws_col as usize);
+                erase(&term, editor.last_rows(cols));
+                match found {
+                    Ok(Some(i)) => editor.with_deck(|d| d.index = i),
+                    Ok(None) => {}
+                    Err(rustyline::error::ReadlineError::Eof) => {
+                        rescue::end_on_signal(libc::SIGHUP)
+                    }
+                    Err(e) => {
+                        eprintln!("teleprompt: {e}");
+                        break;
+                    }
+                }
+            }
+            Action::Reload => {
+                let deck = editor.deck();
+                let name = app.path.display().to_string();
+                if app.unsaved(&deck)
+                    && ask(
+                        &mut term,
+                        &format!("Discard your changes and reload {name}? (y/N)"),
+                        "yn",
+                        Some('n'),
+                        'n',
+                    ) != 'y'
+                {
+                    continue;
+                }
+                let loaded = std::fs::read(&app.path)
+                    .map_err(|e| e.to_string())
+                    .and_then(|bytes| {
+                        script::parse(&bytes)
+                            .map(|s| (bytes, s))
+                            .map_err(|e| e.to_string())
+                    });
+                match loaded {
+                    Ok((bytes, script)) => {
+                        let commands: Vec<String> =
+                            script.commands.into_iter().map(|c| c.text).collect();
+                        app.on_disk = bytes;
+                        app.shebang = script.shebang;
+                        app.file_commands = commands.clone();
+                        editor.with_deck(|d| {
+                            let index = d.index;
+                            *d = Deck::new(commands);
+                            d.index = index.min(d.slots.len());
+                        });
+                        note(&format!("reloaded {name}"));
+                    }
+                    Err(e) => note(&format!("can't reload {name}: {e}")),
+                }
+            }
             Action::Save => {
                 let mut deck = editor.deck();
                 app.save(&mut term, &mut deck);

@@ -267,8 +267,88 @@ pub enum Action {
     Save,
     /// Ctrl-D at the end of the line, or on an empty one.
     Quit,
-    /// Moved into or out of `(end)`: read again with the other prompt.
+    /// Moved into or out of `(end)`, or the count changed width: read
+    /// again with the other prompt.
     Moved,
+    /// Ctrl-R: search the commands.
+    Search,
+    /// Ctrl-X g: go to command N.
+    Goto,
+    /// Ctrl-X r: reload the script from disk.
+    Reload,
+}
+
+/// What a read is for: the command, or a mini-read (Ctrl-R, Ctrl-X g).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Mode {
+    Normal,
+    /// Ctrl-R pressed `skip` more times: that many matches further back.
+    Search {
+        skip: usize,
+    },
+    Goto,
+}
+
+/// How a mini-read ended.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Mini {
+    Accept,
+    Cancel,
+}
+
+/// The command a search for `query` finds (S3's Ctrl-R): going back from
+/// the one before `from`, around to `from` itself, the `skip`th match,
+/// cycling.
+/// Case-insensitive unless the query has a capital letter.
+pub fn search(commands: &[String], from: usize, query: &str, skip: usize) -> Option<usize> {
+    if query.is_empty() || commands.is_empty() {
+        return None;
+    }
+    let fold = !query.chars().any(char::is_uppercase);
+    let matches = |text: &str| {
+        if fold {
+            text.to_lowercase().contains(&query.to_lowercase())
+        } else {
+            text.contains(query)
+        }
+    };
+    let n = commands.len();
+    let from = from.min(n);
+    let found: Vec<usize> = (1..=n)
+        .map(|k| (from + n - k) % n)
+        .filter(|&i| matches(&commands[i]))
+        .collect();
+    // Past the last match, around again.
+    (!found.is_empty()).then(|| found[skip % found.len()])
+}
+
+/// The rows a read took on screen, as `rustyline` lays it out: grapheme
+/// clusters by their width, tabs to the next multiple of 8, a wrap when one
+/// would pass the edge, an exact fit going to the next row; plus the
+/// newline after the read. What to erase when a read ends without running
+/// its command (S6: no residue).
+pub fn read_rows(prompt: &str, text: &str, cols: usize) -> usize {
+    use unicode_segmentation::UnicodeSegmentation;
+    use unicode_width::UnicodeWidthStr;
+    let cols = cols.max(1);
+    let (mut row, mut col) = (0usize, 0usize);
+    for g in format!("{prompt}{text}").graphemes(true) {
+        if g == "\n" {
+            row += 1;
+            col = 0;
+            continue;
+        }
+        let w = if g == "\t" { 8 - col % 8 } else { g.width() };
+        col += w;
+        if col > cols {
+            row += 1;
+            col = w;
+        }
+    }
+    if col == cols {
+        row += 1;
+    }
+    row + 1
 }
 
 /// The state the key handlers share with the read.
@@ -289,6 +369,8 @@ struct State {
     /// The line being edited, as last drawn: what an end without the
     /// presenter saves (S7).
     current: Option<String>,
+    mode: Mode,
+    mini: Option<Mini>,
 }
 
 type Shared = Arc<Mutex<State>>;
@@ -304,6 +386,37 @@ struct TeleHelper {
 impl Helper for TeleHelper {}
 impl Hinter for TeleHelper {
     type Hint = String;
+
+    /// In a mini-read, what Enter would go to (S3).
+    fn hint(&self, line: &str, _pos: usize, _ctx: &Context<'_>) -> Option<String> {
+        let st = self.state.lock().expect("state");
+        let commands = st.deck.texts();
+        let target = match st.mode {
+            Mode::Normal => return None,
+            Mode::Search { skip } => {
+                if line.is_empty() {
+                    return None;
+                }
+                search(&commands, st.deck.index, line, skip)
+            }
+            Mode::Goto => match line.trim().parse::<usize>() {
+                Ok(n) if (1..=commands.len()).contains(&n) => Some(n - 1),
+                _ => return Some(format!("   (1 to {})", commands.len())),
+            },
+        };
+        Some(match target {
+            Some(i) => {
+                let first = commands[i].lines().next().unwrap_or("");
+                let more = if commands[i].contains('\n') {
+                    " …"
+                } else {
+                    ""
+                };
+                format!("   → {}: {first}{more}", i + 1)
+            }
+            None => "   (no match)".to_string(),
+        })
+    }
 }
 impl Validator for TeleHelper {}
 
@@ -367,7 +480,8 @@ impl Highlighter for TeleHelper {
             st.current = Some(line.to_string());
             st.accepted
         };
-        if !self.color {
+        let mini = self.state.lock().expect("state").mode != Mode::Normal;
+        if !self.color || mini {
             Cow::Borrowed(line)
         } else {
             Cow::Owned(paint(line, accepted))
@@ -380,12 +494,20 @@ impl Highlighter for TeleHelper {
         _default: bool,
     ) -> Cow<'b, str> {
         let st = self.state.lock().expect("state");
-        if st.deck.at_end() {
+        if st.deck.at_end() || st.mode != Mode::Normal {
             return Cow::Borrowed(prompt);
         }
         let (styled, plain) =
             render_prompt(&st.template, &st.info, st.deck.index, st.deck.slots.len());
         Cow::Owned(if self.color { styled } else { plain })
+    }
+
+    fn highlight_hint<'h>(&self, hint: &'h str) -> Cow<'h, str> {
+        if self.color {
+            Cow::Owned(format!("\x1b[2m{hint}\x1b[0m"))
+        } else {
+            Cow::Borrowed(hint)
+        }
     }
 
     fn highlight_char(&self, _line: &str, _pos: usize, _kind: CmdKind) -> bool {
@@ -477,6 +599,11 @@ enum Key {
     Save,
     Enter,
     UndoGuard,
+    Search,
+    Goto,
+    Reload,
+    /// Esc, Ctrl-G: leaves a mini-read.
+    Cancel,
 }
 
 struct Handler {
@@ -556,6 +683,28 @@ impl ConditionalEventHandler for Handler {
         let i = st.deck.index;
         let first_line = !ctx.line()[..ctx.pos()].contains('\n');
         let last_line = !ctx.line()[ctx.pos()..].contains('\n');
+        // In a mini-read: Enter accepts, Ctrl-C, Esc and Ctrl-G cancel,
+        // Ctrl-R again finds the next match back; other keys of S3 do
+        // nothing there.
+        if st.mode != Mode::Normal {
+            return Some(match (self.key, st.mode) {
+                (Key::Enter, _) => {
+                    st.mini = Some(Mini::Accept);
+                    Cmd::AcceptLine
+                }
+                (Key::Restore | Key::Cancel, _) => {
+                    st.mini = Some(Mini::Cancel);
+                    Cmd::AcceptLine
+                }
+                (Key::Search, Mode::Search { skip }) => {
+                    st.mode = Mode::Search { skip: skip + 1 };
+                    Cmd::Repaint
+                }
+                // Editing keys keep their meaning (Ctrl-D deletes).
+                (Key::CtrlD | Key::UndoGuard, _) => return None,
+                _ => Cmd::Noop,
+            });
+        }
         match self.key {
             Key::Previous(within) => {
                 if within && !first_line {
@@ -667,6 +816,18 @@ impl ConditionalEventHandler for Handler {
                 st.accepted = true;
                 Some(Cmd::AcceptLine)
             }
+            Key::Search | Key::Goto | Key::Reload => {
+                if !st.deck.at_end() {
+                    st.deck.slots[i].text = current;
+                }
+                st.action = Some(match self.key {
+                    Key::Search => Action::Search,
+                    Key::Goto => Action::Goto,
+                    _ => Action::Reload,
+                });
+                Some(Cmd::AcceptLine)
+            }
+            Key::Cancel => Some(Cmd::Noop),
             Key::UndoGuard => {
                 // Undo stops at the command as loaded: it can't undo a swap.
                 if current == st.loaded {
@@ -685,6 +846,8 @@ pub struct Editor {
     state: Shared,
     printer: Printer,
     color: bool,
+    /// The last read's prompt (plain) and line, to erase it (S6).
+    last: (String, String),
 }
 
 impl Editor {
@@ -704,6 +867,8 @@ impl Editor {
             info,
             count: 0,
             current: None,
+            mode: Mode::Normal,
+            mini: None,
         }));
         let config = Config::builder().auto_add_history(false).build();
         let mut rl: Rustyline<TeleHelper, OneEntry> =
@@ -719,6 +884,7 @@ impl Editor {
             state,
             printer,
             color,
+            last: (String::new(), String::new()),
         };
         editor.bind_keys();
         Ok(editor)
@@ -747,6 +913,11 @@ impl Editor {
             (Event::from(KeyEvent::ctrl('S')), Key::Save),
             (plain(KeyCode::Enter), Key::Enter),
             (Event::from(KeyEvent::ctrl('_')), Key::UndoGuard),
+            (Event::from(KeyEvent::ctrl('R')), Key::Search),
+            (chord('g'), Key::Goto),
+            (chord('r'), Key::Reload),
+            (plain(KeyCode::Esc), Key::Cancel),
+            (Event::from(KeyEvent::ctrl('G')), Key::Cancel),
         ];
         for (event, key) in bindings {
             self.rl.bind_sequence(
@@ -806,10 +977,58 @@ impl Editor {
         self.state.lock().expect("state").info = info;
     }
 
+    /// The rows the last read took (to erase it, S6), at `cols` columns.
+    pub fn last_rows(&self, cols: usize) -> usize {
+        read_rows(&self.last.0, &self.last.1, cols)
+    }
+
+    /// A mini-read of `prompt` in `mode` (S3): what was typed, if accepted,
+    /// with the mode as the read left it (Ctrl-R's skip count).
+    fn mini_read(&mut self, prompt: &str, mode: Mode) -> rustyline::Result<Option<(String, Mode)>> {
+        {
+            let mut st = self.state.lock().expect("state");
+            st.mode = mode;
+            st.mini = None;
+        }
+        let result = self.rl.readline_with_initial(prompt, ("", ""));
+        let mut st = self.state.lock().expect("state");
+        let ended = std::mem::replace(&mut st.mode, Mode::Normal);
+        let line = match result {
+            Ok(line) => line,
+            Err(rustyline::error::ReadlineError::Interrupted) => String::new(),
+            Err(e) => return Err(e),
+        };
+        self.last = (prompt.to_string(), line.clone());
+        Ok((st.mini.take() == Some(Mini::Accept)).then_some((line, ended)))
+    }
+
+    /// Ctrl-R (S3): searches the commands, live; Enter goes to the match.
+    pub fn read_search(&mut self) -> rustyline::Result<Option<usize>> {
+        let Some((query, ended)) = self.mini_read("(search) ", Mode::Search { skip: 0 })? else {
+            return Ok(None);
+        };
+        let skip = match ended {
+            Mode::Search { skip } => skip,
+            _ => 0,
+        };
+        let st = self.state.lock().expect("state");
+        Ok(search(&st.deck.texts(), st.deck.index, &query, skip))
+    }
+
+    /// Ctrl-X g (S3): command N.
+    pub fn read_goto(&mut self) -> rustyline::Result<Option<usize>> {
+        let count = self.state.lock().expect("state").deck.slots.len();
+        let answer = self.mini_read("(go to) ", Mode::Goto)?;
+        Ok(answer
+            .and_then(|(a, _)| a.trim().parse::<usize>().ok())
+            .filter(|n| (1..=count).contains(n))
+            .map(|n| n - 1))
+    }
+
     /// One read: the current command (or `prefill` instead of its text),
     /// until Enter, Ctrl-S, Ctrl-D or a move across `(end)`.
     pub fn read(&mut self, prefill: Option<String>) -> rustyline::Result<Action> {
-        let (prompt, text) = {
+        let (prompt, plain, text) = {
             let mut st = self.state.lock().expect("state");
             st.accepted = false;
             st.action = None;
@@ -833,9 +1052,9 @@ impl Editor {
             let prompt = if st.deck.at_end() && self.color {
                 styled
             } else {
-                plain
+                plain.clone()
             };
-            (prompt, prefill.unwrap_or(text))
+            (prompt, plain, prefill.unwrap_or(text))
         };
         let result = self.rl.readline_with_initial(&prompt, (&text, ""));
         let mut st = self.state.lock().expect("state");
@@ -848,6 +1067,7 @@ impl Editor {
             }
             Err(e) => return Err(e),
         };
+        self.last = (plain, line.clone());
         if let Some(action) = st.action.take() {
             return Ok(action);
         }
@@ -956,6 +1176,39 @@ mod tests {
             paint("ls \\", true),
             "\x1b[0;1mls\x1b[0;1m \x1b[0;2;90m\\\x1b[0m"
         );
+    }
+
+    #[test]
+    fn search_goes_back_around_and_folds_case() {
+        let commands: Vec<String> = ["ls -l", "echo one", "LS", "cat f", "ls /"]
+            .iter()
+            .map(|s| s.to_string())
+            .collect();
+        // From command 4 (cat f), back: 3 (LS), then 1 (ls -l), then around to 5.
+        assert_eq!(search(&commands, 3, "ls", 0), Some(2));
+        assert_eq!(search(&commands, 3, "ls", 1), Some(0));
+        assert_eq!(search(&commands, 3, "ls", 2), Some(4));
+        // A capital letter: case-sensitive.
+        assert_eq!(search(&commands, 3, "LS", 0), Some(2));
+        assert_eq!(search(&commands, 3, "LS", 1), Some(2));
+        assert_eq!(search(&commands, 3, "nope", 0), None);
+        assert_eq!(search(&commands, 3, "", 0), None);
+    }
+
+    #[test]
+    fn read_rows_lays_out_as_rustyline_does() {
+        // The prompt and line, then the newline after the read.
+        assert_eq!(read_rows("$ ", "ls", 80), 1);
+        // An exact fit goes to the next row.
+        assert_eq!(read_rows("$ ", &"x".repeat(78), 80), 2);
+        assert_eq!(read_rows("$ ", &"x".repeat(77), 80), 1);
+        // A wrap.
+        assert_eq!(read_rows("$ ", &"x".repeat(100), 80), 2);
+        // Wide characters: one that would pass the edge wraps whole.
+        assert_eq!(read_rows("", &format!("{}日", "x".repeat(79)), 80), 2);
+        // Tabs to the next multiple of 8; lines.
+        assert_eq!(read_rows("", "a\tb", 80), 1);
+        assert_eq!(read_rows("$ ", "a\nb\nc", 80), 3);
     }
 
     #[test]

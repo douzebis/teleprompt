@@ -208,8 +208,8 @@ is not used, because macOS terminals don't send it by default.
 | Up, Down | in a multi-line command, move between its lines; from its first (last) line, the previous (next) command |
 | Ctrl-P, Ctrl-N | the previous, next command, always |
 | PgUp, PgDn | 10 commands back, forward |
-| Ctrl-R | search the script's commands; Enter goes to the match |
-| Ctrl-X g | go to command N (asks for N) |
+| Ctrl-R | search the script's commands, going back from the current one: the match shows as you type; Ctrl-R again, the next one back (cycling); case-insensitive unless the search has a capital; Enter goes to the match; Esc, Ctrl-G or Ctrl-C cancel |
+| Ctrl-X g | go to command N (asks for N, showing the command as N is typed) |
 | F1, Ctrl-X h | the keys, printed above the prompt |
 | F2, Ctrl-X d | duplicate the current command, move to the copy |
 | F3, Ctrl-X k | delete the current command |
@@ -516,7 +516,9 @@ is not used, because macOS terminals don't send it by default.
 - **Messages** (saved, a warning, the F1 help) are printed above the
   prompt, dimmed, never over it.
 - **Display correctness:** a command longer than the terminal, or on
-  several lines, is drawn and erased exactly: moving between commands
+  several lines, is drawn and erased exactly; a read that ends without
+  running its command (a search, a save, a question) is erased too, its
+  rows counted as the line editor lays them out: moving between commands
   leaves no residue, whatever the width and the number of lines.
   Resizing at the prompt redraws at the new width. Wide characters (CJK,
   emoji) count as two columns. Tabs (a `<<-` here-document) are shown as

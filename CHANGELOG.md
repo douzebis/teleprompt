@@ -42,5 +42,9 @@ SPDX-License-Identifier: MIT
   keywords, command names, operators, and dim line-ending backslashes; in
   the terminal's own 16 colors; bold as run. `--color auto|always|never`;
   `NO_COLOR` and `TERM=dumb` are respected.
+- Ctrl-R searches the commands (the match shown as you type, Ctrl-R again
+  for the next one back), Ctrl-X g goes to command N, Ctrl-X r reloads
+  the script from disk; a read that ends without running its command
+  leaves nothing behind on screen.
 - Releases: from a tag, uploaded to crates.io after the nixpkgs recipe
   builds and the maintainer approves (`docs/releasing.md`).

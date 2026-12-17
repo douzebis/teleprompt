@@ -658,3 +658,76 @@ fn color_never_and_no_color_turn_colors_off() {
         }
     }
 }
+
+const SEARCH_DECK: &str = "echo alpha\necho beta\nls -l\necho gamma\necho alphabet\n";
+
+#[test]
+fn ctrl_r_searches_and_enter_goes_to_the_match() {
+    let s = Screen::launch("search", SEARCH_DECK, &[]);
+    s.wait_cursor_row("[deck:~ (1/5)]$ echo alpha");
+    // From command 1, going back around: alphabet (5), then alpha (1).
+    s.keys(b"\x12");
+    s.wait_cursor_row("(search)");
+    s.keys(b"alph");
+    s.wait_text("→ 5: echo alphabet");
+    s.keys(b"\x12");
+    s.wait_text("→ 1: echo alpha");
+    s.keys(b"\x12");
+    s.wait_text("→ 5: echo alphabet");
+    s.keys(ENTER);
+    s.wait_cursor_row("[deck:~ (5/5)]$ echo alphabet");
+    // Neither the search line nor the command it left is still shown.
+    let text = s.text();
+    assert!(!text.contains("(search)"), "{text}");
+    assert_eq!(text.matches("echo alpha").count(), 1, "{text}");
+}
+
+#[test]
+fn a_search_can_be_cancelled() {
+    let s = Screen::launch("search-cancel", SEARCH_DECK, &[]);
+    s.wait_cursor_row("[deck:~ (1/5)]$ echo alpha");
+    s.keys(b"\x12gam");
+    s.wait_text("→ 4: echo gamma");
+    s.keys(b"\x07");
+    s.wait_cursor_row("[deck:~ (1/5)]$ echo alpha");
+    assert!(!s.text().contains("(search)"), "{}", s.text());
+}
+
+#[test]
+fn ctrl_x_g_goes_to_a_command() {
+    let s = Screen::launch("goto", SEARCH_DECK, &[]);
+    s.wait_cursor_row("[deck:~ (1/5)]$ echo alpha");
+    s.keys(b"\x18g");
+    s.wait_cursor_row("(go to)    (1 to 5)");
+    s.keys(b"3");
+    s.wait_text("→ 3: ls -l");
+    s.keys(ENTER);
+    s.wait_cursor_row("[deck:~ (3/5)]$ ls -l");
+}
+
+#[test]
+fn ctrl_x_r_reloads_the_script() {
+    let s = Screen::launch("reload", "echo one\necho two\n", &[]);
+    s.wait_cursor_row("[deck:~ (1/2)]$ echo one");
+    std::fs::write(s.dir.join("deck.sh"), "echo uno\necho dos\necho tres\n").unwrap();
+    s.keys(b"\x18r");
+    s.wait_text("reloaded deck.sh");
+    s.wait_cursor_row("[deck:~ (1/3)]$ echo uno");
+    // With changes: it asks first.
+    s.keys(b"X");
+    s.keys(b"\x18r");
+    s.wait_text("Discard your changes and reload deck.sh? (y/N)");
+    s.keys(b"n");
+    s.wait_cursor_row("[deck:~ (1/3)]$ echo unoX");
+}
+
+#[test]
+fn saving_leaves_no_copy_of_the_command_line() {
+    let s = Screen::launch("save-residue", "echo one\n", &[]);
+    s.wait_cursor_row("[deck:~ (1/1)]$ echo one");
+    s.keys(b" two");
+    s.keys(CTRL_S);
+    s.wait_text("saved deck.sh");
+    s.wait_cursor_row("[deck:~ (1/1)]$ echo one two");
+    assert_eq!(s.text().matches("echo one two").count(), 1, "{}", s.text());
+}

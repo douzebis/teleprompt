@@ -348,6 +348,8 @@ dependencies = [
  "clap_mangen",
  "libc",
  "rustyline",
+ "unicode-segmentation",
+ "unicode-width",
  "vt100",
 ]
 
