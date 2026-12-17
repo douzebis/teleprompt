@@ -19,10 +19,10 @@ rustPlatform.buildRustPackage (finalAttrs: {
     owner = "douzebis";
     repo = "teleprompt";
     tag = "v${finalAttrs.version}";
-    hash = lib.fakeHash;
+    hash = "sha256-5kKGUALx4Bq4xM/IPSuDWBhpdp1d4OM6iI1NItBFUb4=";
   };
 
-  cargoHash = lib.fakeHash;
+  cargoHash = "sha256-cXG+cnV/90K4e3mJ28lTa6QaneHVH61rx//cHPTwluA=";
 
   nativeBuildInputs = [ installShellFiles ];
 
